@@ -88,7 +88,7 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
     // Older versions (?v=1) point to the current one and stay out of the index.
     robots: vParam ? { index: false, follow: true } : undefined,
     openGraph: { type: "article", title: a.title, description, url, publishedTime: a.published_at, authors: a.authors.map((x) => x.full_name), siteName: journal.name },
-    twitter: { card: "summary", title: a.title, description },
+    twitter: { card: "summary_large_image", title: a.title, description },
     other,
   };
 }

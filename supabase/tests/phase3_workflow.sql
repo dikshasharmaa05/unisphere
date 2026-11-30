@@ -382,3 +382,17 @@ select case when count(*) = 1 then 'PASS editors read the email log' else 'FAIL'
 \echo 'expect error: visitors cannot read the email log'
 select count(*) from public.email_outbox;
 reset role;
+
+\echo '── 18. Phase 11: Crossref'
+:as_editor
+update public.articles set doi_deposited_at = now() where id = :'art2';
+select case when doi_deposited_at is not null then 'PASS editors mark DOIs deposited' else 'FAIL' end from public.articles where id = :'art2';
+insert into public.crossref_batches (batch_id, article_ids) values ('test-batch-1', array[:'art2']::uuid[]);
+select case when count(*) = 1 and min(created_by::text) = 'aaaaaaaa-0000-0000-0000-000000000003' then 'PASS editor records a deposit batch' else 'FAIL batch' end from public.crossref_batches;
+:as_alice
+update public.articles set doi_deposited_at = null where id = :'art2';
+select case when doi_deposited_at is not null then 'PASS authors cannot change deposit status' else 'FAIL' end from public.articles where id = :'art2';
+select case when count(*) = 0 then 'PASS batches are editors-only' else 'FAIL' end from public.crossref_batches;
+:as_anon
+select case when count(*) = 1 then 'PASS deposit date readable publicly (articles are public)' else 'FAIL' end from public.articles where id = :'art2' and doi_deposited_at is not null;
+reset role;

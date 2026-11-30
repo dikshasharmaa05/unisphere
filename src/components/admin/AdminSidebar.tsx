@@ -14,6 +14,7 @@ const items = [
   { href: "/admin/issues", label: "Issues & archive", icon: <><rect x="3" y="4" width="18" height="5" rx="1" /><path d="M5 9v10h14V9" /></> },
   { href: "/admin/users", label: "Users & reviewers", icon: <><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20c.8-3.5 3.4-5.5 6.5-5.5s5.7 2 6.5 5.5M16 4.5a3.5 3.5 0 010 7M18 14.8c1.9.7 3.1 2.5 3.5 5.2" /></> },
   { href: "/admin/taxonomy", label: "Categories & tags", icon: <><path d="M4 7h10M18 7h2M4 17h2M10 17h10" /><circle cx="16" cy="7" r="2" /><circle cx="8" cy="17" r="2" /></> },
+  { href: "/admin/crossref", label: "DOIs & Crossref", icon: <><circle cx="12" cy="12" r="9" /><path d="M8.5 9.5h3a2.5 2.5 0 010 5h-3zM15 9.5v5" /></> },
   { href: "/admin/emails", label: "Email log", icon: <><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M3 7l9 6 9-6" /></> },
   { href: "/admin/settings", label: "Site settings", icon: <><circle cx="12" cy="12" r="3" /><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2" /></> },
 ];

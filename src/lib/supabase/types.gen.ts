@@ -21,6 +21,7 @@ export type Database = {
           comment_count: number
           discipline_id: number | null
           doi: string | null
+          doi_deposited_at: string | null
           featured: boolean
           final_pdf_path: string | null
           first_page: number | null
@@ -50,6 +51,7 @@ export type Database = {
           comment_count?: number
           discipline_id?: number | null
           doi?: string | null
+          doi_deposited_at?: string | null
           featured?: boolean
           final_pdf_path?: string | null
           first_page?: number | null
@@ -79,6 +81,7 @@ export type Database = {
           comment_count?: number
           discipline_id?: number | null
           doi?: string | null
+          doi_deposited_at?: string | null
           featured?: boolean
           final_pdf_path?: string | null
           first_page?: number | null
@@ -337,6 +340,41 @@ export type Database = {
             columns: ["parent_id"]
             isOneToOne: false
             referencedRelation: "comments"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      crossref_batches: {
+        Row: {
+          article_ids: string[]
+          batch_id: string
+          created_at: string
+          created_by: string | null
+          deposited_at: string | null
+          id: string
+        }
+        Insert: {
+          article_ids: string[]
+          batch_id: string
+          created_at?: string
+          created_by?: string | null
+          deposited_at?: string | null
+          id?: string
+        }
+        Update: {
+          article_ids?: string[]
+          batch_id?: string
+          created_at?: string
+          created_by?: string | null
+          deposited_at?: string | null
+          id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "crossref_batches_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
             referencedColumns: ["id"]
           },
         ]

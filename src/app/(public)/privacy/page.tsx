@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { LegalPage } from "@/components/layout/LegalPage";
 import { journal } from "@/config/journal";
 
-export const metadata: Metadata = { title: "Privacy policy", description: `How ${journal.name} collects and uses personal data.` };
+export const metadata: Metadata = { title: "Privacy policy", description: `How ${journal.name} collects and uses personal data.`, alternates: { canonical: "/privacy" } };
 
 export default function PrivacyPage() {
   return (

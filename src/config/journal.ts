@@ -20,6 +20,15 @@ export const journal = {
   current: { volume: "[01]", issue: "[01]", label: "[Month Year]" },
   callForPapers: { deadline: "[deadline]" },
   maxManuscriptMb: 20,
+  /** Crossref DOI registration (Phase 11). Replace placeholders once the journal is a Crossref member. */
+  crossref: {
+    depositorName: "[Depositor name]",
+    depositorEmail: "[crossref@journal.org]",
+    registrant: "[Publisher name]",
+    abbrevTitle: "Unisphere",
+    /** DOI suffix pattern for "Assign DOIs": {year} = publication year, {paper} = zero-padded paper no. */
+    doiSuffix: "unisphere.{year}.{paper}",
+  },
 } as const;
 
 export type JournalConfig = typeof journal;
