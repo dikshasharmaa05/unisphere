@@ -1,5 +1,7 @@
 "use server";
 
+import { after } from "next/server";
+import { notifyReviewSubmitted } from "@/lib/email/notify";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getUser } from "@/lib/auth/session";
@@ -42,6 +44,8 @@ export async function submitReviewAction(input: unknown): Promise<Result> {
   const supabase = await createClient();
   const { error } = await supabase.rpc("submit_review", { p_review: r.id });
   if (error) return { ok: false, error: error.code === "P0001" ? error.message : "We couldn’t submit your review." };
+  const reviewId = r.id;
+  after(() => notifyReviewSubmitted(reviewId));
   revalidatePath("/review");
   revalidatePath(`/review/${r.id}`);
   revalidatePath("/admin", "layout");

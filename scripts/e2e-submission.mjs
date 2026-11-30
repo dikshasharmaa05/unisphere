@@ -226,6 +226,9 @@ try {
   }
   const { count } = await admin.from("submissions").select("id", { count: "exact", head: true }).in("id", [...submissionIds]);
   check("cleanup removed test data", (count ?? 0) === 0);
+  // Notifications triggered by this run (recorded in email_outbox; the test server runs with EMAIL_DISABLED=true).
+  await new Promise((r) => setTimeout(r, 1500));
+  await admin.from("email_outbox").delete().gte("created_at", new Date(stamp - 5000).toISOString());
   await browser.close();
 }
 const failed = results.filter((r) => !r.ok).length;

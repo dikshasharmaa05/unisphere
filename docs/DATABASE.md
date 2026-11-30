@@ -40,7 +40,8 @@ published versions stay readable as history.
 | `likes` | one per user per article | own only (totals in `articles.like_count`) | own |
 | `change_requests` | correction / withdrawal requests | requester, editors | article authors request (one open per paper, not on withdrawn papers, corrections must describe the change, 5/day); requester may cancel while pending; editors decide via functions |
 | `audit_log` | who did what, when | editors | functions only |
-| `profiles`, `user_roles`, `site_settings` | Phase 2 | see Phase 2 | see Phase 2 |
+| `email_outbox` | every notification: recipient, template, rendered subject/body, status (`logged` / `queued` / `sent` / `failed` / `skipped`), dedupe key | editors | server only (service role) |
+| `profiles`, `user_roles`, `site_settings` | Phase 2 (+ `notify_comments`, `notify_editorial` opt-outs) | see Phase 2 | see Phase 2 |
 
 **Author emails are never public.** Use `published_authors(version_id)` for public author lists.
 

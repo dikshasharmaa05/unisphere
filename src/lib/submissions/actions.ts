@@ -1,5 +1,7 @@
 "use server";
 
+import { after } from "next/server";
+import { notifySubmissionReceived } from "@/lib/email/notify";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getUser } from "@/lib/auth/session";
@@ -302,6 +304,7 @@ export async function submitAction(input: unknown): Promise<Result<{ ref: string
   const { error } = await supabase.rpc("submit_submission", { p_submission: submissionId });
   if (error) return fail(dbMessage(error, "We couldn’t submit. Please try again."));
   const { data } = await supabase.from("submissions").select("ref").eq("id", submissionId).single();
+  after(() => notifySubmissionReceived(submissionId));
   revalidatePath("/dashboard");
   revalidatePath(`/dashboard/submissions/${submissionId}`);
   revalidatePath("/", "layout"); // role may have changed (author)

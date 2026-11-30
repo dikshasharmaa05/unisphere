@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { isSupabaseConfigured, supabaseEnv, supabaseEnvProblems } from "@/lib/env";
+import { isEmailConfigured } from "@/lib/email/send";
 import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
@@ -26,7 +27,8 @@ export async function GET() {
     );
   }
   const env = supabaseEnv()!;
-  const result = { ok: false, auth: "down", db: "down", schema: "missing" };
+  // email: "configured" | "not_configured" — informational only, doesn't affect ok.
+  const result = { ok: false, auth: "down", db: "down", schema: "missing", email: isEmailConfigured() ? "configured" : "not_configured" };
 
   try {
     const r = await fetch(`${env.url}/auth/v1/health`, { headers: { apikey: env.anonKey }, cache: "no-store" });

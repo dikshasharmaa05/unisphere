@@ -24,9 +24,11 @@ node --env-file=.env.local scripts/e2e-article.mjs     # live article page test 
 node --env-file=.env.local scripts/e2e-archive.mjs     # live archive/search + homepage data test (seeds 12 papers, cleans up)
 node --env-file=.env.local scripts/e2e-discussion.mjs  # live discussion + moderation test (post, reply, report, approve/remove, limits)
 node --env-file=.env.local scripts/e2e-changes.mjs     # live change-request test (correction draft → publish v2, decline, discard, withdrawal, history)
+node --env-file=.env.local scripts/e2e-email.mjs       # live notification test (every event → email_outbox, opt-outs, dedupe, Email log)
 npm run db:test:local                             # migrations + RLS tests on a throwaway local Postgres (see supabase/tests/run-local.sh)
 ```
 In the Claude Code cloud sandbox, Node's fetch needs `NODE_USE_ENV_PROXY=1` (for `next start` and scripts) to reach Supabase.
+Start the app for e2e runs with `EMAIL_DISABLED=true` so test notifications are only recorded, never delivered (suites delete the `email_outbox` rows they create).
 
 ## Conventions
 - Journal identity (name, ISSN, DOI prefix, licence…) only in `src/config/journal.ts`. Feature flags in `src/config/site.ts`.
@@ -48,6 +50,7 @@ In the Claude Code cloud sandbox, Node's fetch needs `NODE_USE_ENV_PROXY=1` (for
 - Archive: URL is the state — parse with `parseArchiveParams()`, build links with `archiveHref()` (`lib/archive/params.ts`); data via `lib/archive/queries.ts` (`search_articles` RPC, `archive_issues`). Never show unpublished issues. Homepage data: `lib/home/queries.ts` with `createPublicClient()` (anonymous, no cookies); sample cards from `lib/placeholder-data.ts` show only until real papers exist.
 - Discussion: reads `lib/comments/queries.ts` (`getDiscussion`, `getModerationQueue`, `getModerationCounts`), actions `lib/comments/actions.ts`. Comments render as plain text only (never `dangerouslySetInnerHTML`). New comments are always `pending` (RLS); editors' own are approved via `moderate_comment` in the action.
 - Change requests: reads `lib/changes/queries.ts`, actions `lib/changes/actions.ts`. Editors approve via `decide_change_request` (+ `start_correction` for corrections), edit the unpublished draft version, then `publish_correction` / `discard_correction`. Older published versions render at `/articles/[slug]?v=N` (`getArticleVersion`), always `noindex`.
+- Email: templates `lib/email/templates.ts` (pure, escape everything), delivery `lib/email/send.ts` (`sendEmail` → `email_outbox` → Resend; never throws), events `lib/email/notify.ts` (service role for recipient lookup). Trigger from actions with `after(() => notifyX(id))`; give each email a `dedupeKey`; optional mail sets `preference`. Never put author identities in reviewer emails or reviewer identities in author emails. Setup: `docs/EMAIL.md`.
 - Pop-ups: use `Modal` (native `<dialog>`), `ConfirmDialog`, `Popover`. Auth uses `useAuthModal()` / `<AuthTrigger>`.
 - `cn()` from `lib/cn.ts` for class joining. When a component's base classes set `display`, wrap it to hide/show responsively instead of passing `hidden` (class-order conflicts).
 - Accessibility: real buttons/links/labels, `aria-label` on icon-only controls (IconButton requires `label`), 44px touch targets, 4.5:1 contrast, works at 360px with no horizontal scroll.

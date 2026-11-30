@@ -285,6 +285,9 @@ try {
   for (const id of created.users) await admin.auth.admin.deleteUser(id);
   const { count } = await admin.from("articles").select("id", { count: "exact", head: true }).in("id", created.articles.length ? created.articles : ["00000000-0000-0000-0000-000000000000"]);
   check("cleanup removed test data", (count ?? 0) === 0);
+  // Notifications triggered by this run (recorded in email_outbox; the test server runs with EMAIL_DISABLED=true).
+  await new Promise((r) => setTimeout(r, 1500));
+  await admin.from("email_outbox").delete().gte("created_at", new Date(stamp - 5000).toISOString());
   await browser.close();
 }
 const failed = results.filter((r) => !r.ok).length;

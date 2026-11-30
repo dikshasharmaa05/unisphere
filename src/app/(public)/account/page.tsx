@@ -4,6 +4,7 @@ import { PageIntro } from "@/components/layout/PageIntro";
 import { Pill } from "@/components/ui/Pill";
 import { signOutAction } from "@/lib/auth/actions";
 import { requireUser } from "@/lib/auth/session";
+import { NotificationsForm } from "./NotificationsForm";
 import { ProfileForm } from "./ProfileForm";
 
 export const metadata: Metadata = { title: "Your account", robots: { index: false } };
@@ -44,6 +45,12 @@ export default async function AccountPage() {
                   {r}
                 </Pill>
               ))}
+            </div>
+          </div>
+          <div id="notifications" className="scroll-mt-6 rounded-[28px] bg-surface p-6">
+            <h2 className="text-[13px] font-bold">Email notifications</h2>
+            <div className="mt-2">
+              <NotificationsForm comments={p?.notify_comments ?? true} editorial={p?.notify_editorial ?? true} isEditor={viewer.roles.some((r) => r === "editor" || r === "admin")} />
             </div>
           </div>
           <div className="rounded-[28px] bg-surface p-6">

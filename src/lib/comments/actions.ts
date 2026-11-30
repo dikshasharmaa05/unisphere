@@ -1,5 +1,7 @@
 "use server";
 
+import { after } from "next/server";
+import { notifyCommentModerated } from "@/lib/email/notify";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getViewer, hasAnyRole, ROLE_GROUPS } from "@/lib/auth/session";
@@ -83,6 +85,9 @@ export async function moderateCommentAction(input: unknown): Promise<Res> {
   const supabase = await createClient();
   const { error } = await supabase.rpc("moderate_comment", { p_comment: p.data.commentId, p_approve: p.data.approve, p_note: p.data.note || undefined });
   if (error) return fail(error, "Couldn’t update the comment.");
+  const commentId = p.data.commentId;
+  const moderator = viewer!.user.id;
+  after(() => notifyCommentModerated(commentId, moderator));
   const { data: c } = await supabase.from("comments").select("articles(slug)").eq("id", p.data.commentId).maybeSingle();
   const slug = (c?.articles as unknown as { slug: string } | null)?.slug;
   if (slug) revalidatePath(`/articles/${slug}`);
