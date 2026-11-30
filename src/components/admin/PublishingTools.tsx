@@ -12,7 +12,7 @@ const PREVIEW_CSS =
   "body{font:16px/1.7 Georgia,serif;color:#141A19;margin:16px}h2,h3,h4{font-family:system-ui,sans-serif;line-height:1.2}table{border-collapse:collapse}td,th{border:1px solid #E3E7E3;padding:4px 8px}a{color:#0E6E62}";
 
 /** Typeset the full text of an accepted (not yet published) version. */
-export function FullTextPanel({ submissionId, versionId, initial }: { submissionId: string; versionId: string; initial: { html: string; references: string | null } | null }) {
+export function FullTextPanel({ submissionId, versionId, initial, status }: { submissionId?: string; versionId: string; initial: { html: string; references: string | null } | null; status?: string }) {
   const { run, pending, feedback } = useAction();
   const [html, setHtml] = useState(initial?.html ?? "");
   const [refs, setRefs] = useState(initial?.references ?? "");
@@ -21,6 +21,7 @@ export function FullTextPanel({ submissionId, versionId, initial }: { submission
   const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
 
   async function importDocx() {
+    if (!submissionId) return;
     setImporting(true);
     setNote(null);
     try {
@@ -40,13 +41,15 @@ export function FullTextPanel({ submissionId, versionId, initial }: { submission
     <section aria-labelledby="fulltext-title" className="flex flex-col gap-3 rounded-[20px] bg-aqua p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 id="fulltext-title" className="text-[15px] font-extrabold">Full text</h3>
-        <span className="text-xs text-muted">{initial?.html ? "Saved" : "Not added yet"} · editable until published</span>
+        <span className="text-xs text-muted">{status ?? `${initial?.html ? "Saved" : "Not added yet"} · editable until published`}</span>
       </div>
       <p className="text-xs leading-relaxed text-ink-soft">Members read this on the article page and it is used for the generated PDF. Import it from a DOCX manuscript or paste HTML (headings, paragraphs, lists, tables). Unsafe markup is removed on save.</p>
       <div className="flex flex-wrap gap-2">
-        <button type="button" onClick={importDocx} disabled={importing} className="min-h-11 rounded-full bg-surface px-4 text-sm font-bold disabled:opacity-60">
-          {importing ? "Importing…" : "Import from manuscript (DOCX)"}
-        </button>
+        {submissionId && (
+          <button type="button" onClick={importDocx} disabled={importing} className="min-h-11 rounded-full bg-surface px-4 text-sm font-bold disabled:opacity-60">
+            {importing ? "Importing…" : "Import from manuscript (DOCX)"}
+          </button>
+        )}
         <button type="button" onClick={() => setPreview((p) => !p)} aria-pressed={preview} className="min-h-11 rounded-full bg-surface px-4 text-sm font-bold">
           {preview ? "Edit HTML" : "Preview"}
         </button>

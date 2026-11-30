@@ -6,15 +6,24 @@ import { Pill } from "@/components/ui/Pill";
 import { requireUser } from "@/lib/auth/session";
 import { STATUS } from "@/lib/submissions/labels";
 import { listMySubmissions } from "@/lib/submissions/queries";
+import { getMyChangeRequests } from "@/lib/changes/queries";
+import { CancelRequestButton } from "@/components/dashboard/CancelRequestButton";
 
 export const metadata: Metadata = { title: "Dashboard", robots: { index: false } };
+
+const REQ_STATUS = {
+  pending: { label: "Waiting for the editors", tone: "aqua" },
+  approved: { label: "Approved — in progress", tone: "lime" },
+  completed: { label: "Done", tone: "seafoam" },
+  rejected: { label: "Declined", tone: "pink" },
+} as const;
 
 const fmt = (d: string) => new Date(d).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 
 export default async function DashboardPage() {
   const viewer = await requireUser("/dashboard");
   const first = viewer.profile?.full_name?.split(" ")[0];
-  const subs = await listMySubmissions(viewer.user.id);
+  const [subs, requests] = await Promise.all([listMySubmissions(viewer.user.id), getMyChangeRequests()]);
   const needsAction = subs.filter((s) => s.status === "revision_requested" || s.status === "draft");
 
   return (
@@ -78,6 +87,35 @@ export default async function DashboardPage() {
           </ul>
         )}
       </div>
+      {requests.length > 0 && (
+        <div className="mt-5 rounded-[32px] bg-surface p-[clamp(20px,3vw,36px)]">
+          <h2 className="text-xl font-extrabold tracking-[-0.02em]">Change requests</h2>
+          <p className="mt-1 text-sm text-muted">Corrections and withdrawals you’ve asked for on published papers.</p>
+          <ul className="mt-4 flex flex-col gap-2">
+            {requests.map((r) => (
+              <li key={r.id} className="flex flex-col gap-1.5 rounded-[20px] bg-bg px-5 py-4">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Pill tone={r.type === "withdrawal" ? "pink" : "aqua"} size="xs">
+                    {r.type === "withdrawal" ? "Withdrawal" : "Correction"}
+                  </Pill>
+                  {r.article && (
+                    <Link href={`/articles/${r.article.slug}`} className="min-w-0 font-bold underline-offset-2 hover:underline [overflow-wrap:anywhere]">
+                      {r.article.title}
+                    </Link>
+                  )}
+                  <Pill tone={REQ_STATUS[r.status].tone} size="xs">
+                    {REQ_STATUS[r.status].label}
+                  </Pill>
+                </div>
+                <p className="text-xs text-muted">Sent {fmt(r.created_at)}{r.decided_at ? ` · replied ${fmt(r.decided_at)}` : ""}</p>
+                <p className="text-sm text-ink-soft [overflow-wrap:anywhere]">{r.reason}</p>
+                {r.decision_note && <p className="text-sm [overflow-wrap:anywhere]"><strong>Editor’s note:</strong> {r.decision_note}</p>}
+                {r.status === "pending" && <CancelRequestButton id={r.id} />}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
     </section>
   );
 }

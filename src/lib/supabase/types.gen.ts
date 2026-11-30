@@ -1077,6 +1077,39 @@ export type Database = {
         Args: { p_name: string }
         Returns: boolean
       }
+      change_request_counts: {
+        Args: never
+        Returns: {
+          in_progress: number
+          pending: number
+        }[]
+      }
+      change_request_queue: {
+        Args: { p_filter?: string; p_limit?: number; p_offset?: number }
+        Returns: {
+          article_id: string
+          article_slug: string
+          article_title: string
+          created_at: string
+          current_version: number
+          decided_at: string
+          decider_name: string
+          decision_note: string
+          draft_published: boolean
+          draft_version: number
+          draft_version_id: string
+          id: string
+          paper_no: number
+          proposed_changes: string
+          reason: string
+          requester_email: string
+          requester_name: string
+          status: Database["public"]["Enums"]["request_status"]
+          total_count: number
+          type: Database["public"]["Enums"]["change_request_type"]
+          withdrawn: boolean
+        }[]
+      }
       create_submission_draft: {
         Args: {
           p_article_type?: Database["public"]["Enums"]["article_type"]
@@ -1090,6 +1123,10 @@ export type Database = {
       }
       decide_change_request: {
         Args: { p_approve: boolean; p_note?: string; p_request: string }
+        Returns: undefined
+      }
+      discard_correction: {
+        Args: { p_note?: string; p_request: string }
         Returns: undefined
       }
       ensure_author_role: { Args: { p_user: string }; Returns: undefined }
@@ -1181,7 +1218,7 @@ export type Database = {
         }[]
       }
       path_uuid: { Args: { p_name: string; p_part: number }; Returns: string }
-      publish_correction: { Args: { p_request: string }; Returns: undefined }
+      publish_correction: { Args: { p_request: string }; Returns: string }
       publish_submission: {
         Args: { p_doi?: string; p_issue_id?: number; p_submission: string }
         Returns: string

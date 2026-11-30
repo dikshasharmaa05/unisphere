@@ -14,3 +14,5 @@ export type MediaKind = Database["public"]["Enums"]["media_kind"];
 export type ReviewRecommendation = Database["public"]["Enums"]["review_recommendation"];
 export type DecisionType = Database["public"]["Enums"]["decision_type"];
 export type CommentStatus = Database["public"]["Enums"]["comment_status"];
+export type RequestStatus = Database["public"]["Enums"]["request_status"];
+export type ChangeRequestType = Database["public"]["Enums"]["change_request_type"];

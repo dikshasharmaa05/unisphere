@@ -315,3 +315,51 @@ insert into public.comments (article_id, body) values (:'art2', 'Spam 1'), (:'ar
 \echo 'expect error: posting too quickly'
 insert into public.comments (article_id, body) values (:'art2', 'Spam 4'), (:'art2', 'Spam 5');
 reset role;
+
+\echo '── 16. Phase 9: change requests'
+:as_alice
+\echo 'expect error: withdrawn paper takes no requests'
+insert into public.change_requests (article_id, type, reason) values (:'art', 'correction', 'Another fix please, details below.');
+insert into public.change_requests (article_id, type, reason) values (:'art2', 'withdrawal', 'We found a calculation error in Table 3.');
+\echo 'expect error: one open request per paper'
+insert into public.change_requests (article_id, type, reason, proposed_changes) values (:'art2', 'correction', 'Fix a typo in the abstract.', 'Abstract line 2: "there" → "their".');
+delete from public.change_requests where article_id = :'art2' and status = 'pending';
+select case when count(*) = 0 then 'PASS author cancels own pending request' else 'FAIL cancel' end from public.change_requests where article_id = :'art2';
+\echo 'expect error: correction must describe the change'
+insert into public.change_requests (article_id, type, reason) values (:'art2', 'correction', 'Please fix the abstract typo.');
+insert into public.change_requests (article_id, type, reason, proposed_changes) values (:'art2', 'correction', '  Typo in the abstract.  ', 'Abstract line 2: "there" → "their".');
+select id as cr2 from public.change_requests where article_id = :'art2' \gset
+select case when reason = 'Typo in the abstract.' then 'PASS reason trimmed' else 'FAIL trim' end from public.change_requests where id = :'cr2';
+:as_reader
+select case when count(*) = 0 then 'PASS others cannot read change requests' else 'FAIL' end from public.change_requests;
+\echo 'expect error: readers cannot open the queue'
+select count(*) from public.change_request_queue('pending');
+:as_editor
+select case when count(*) = 1 and min(requester_email) = 'alice@uni.edu' and min(article_title) = 'Typesetting test article' then 'PASS editor queue: pending with requester + paper' else 'FAIL queue' end from public.change_request_queue('pending');
+select case when pending = 1 and in_progress = 0 then 'PASS change request counts' else 'FAIL counts' end from public.change_request_counts();
+select public.decide_change_request(:'cr2', true, 'Approved — we will fix it.');
+select public.start_correction(:'cr2') as v4 \gset
+select case when count(*) = 1 and min(draft_version) = 2 and not bool_or(draft_published) then 'PASS in-progress shows the correction draft' else 'FAIL in progress' end from public.change_request_queue('in_progress');
+update public.submission_versions set abstract = 'An abstract long enough to pass the submission checks for their second manuscript.' where id = :'v4';
+select public.set_version_body(:'v4', '<h2>Introduction</h2><p>Corrected typeset text.</p>', 'Ref 1.');
+update public.articles set final_pdf_path = :'art2' || '/final-1.pdf' where id = :'art2';
+:as_anon
+select case when abstract like '%for this second%' then 'PASS draft correction not public yet' else 'FAIL draft leak' end from public.articles a join public.submission_versions v on v.id = a.version_id where a.id = :'art2';
+:as_editor
+select case when public.publish_correction(:'cr2') = :'art2' || '/final-1.pdf' then 'PASS publish returns the outdated PDF path' else 'FAIL pdf path' end;
+select case when final_pdf_path is null then 'PASS outdated final PDF cleared' else 'FAIL pdf' end from public.articles where id = :'art2';
+:as_anon
+select case when v.abstract like '%their second%' and v.version = 2 then 'PASS corrected version public' else 'FAIL' end from public.articles a join public.submission_versions v on v.id = a.version_id where a.id = :'art2';
+select case when count(*) = 2 then 'PASS both versions in public history' else 'FAIL history ' || count(*) end from public.submission_versions v join public.articles a on a.submission_id = v.submission_id where a.id = :'art2' and v.published_at is not null;
+:as_alice
+select case when status = 'completed' and decision_note like 'Approved%' then 'PASS requester sees outcome + note' else 'FAIL' end from public.change_requests where id = :'cr2';
+insert into public.change_requests (article_id, type, reason, proposed_changes) values (:'art2', 'correction', 'Second typo in the methods.', 'Methods: "sampels" → "samples".');
+select id as cr3 from public.change_requests where article_id = :'art2' and status = 'pending' \gset
+:as_editor
+select public.decide_change_request(:'cr3', true);
+select public.start_correction(:'cr3') as v5 \gset
+select public.discard_correction(:'cr3', 'Already fixed in the previous correction.');
+select case when count(*) = 0 then 'PASS discarded draft deleted' else 'FAIL draft kept' end from public.submission_versions where id = :'v5';
+select case when status = 'rejected' and decision_note like 'Already fixed%' then 'PASS discard marks request rejected with note' else 'FAIL discard' end from public.change_requests where id = :'cr3';
+select case when v.version = 2 then 'PASS public version unchanged after discard' else 'FAIL' end from public.articles a join public.submission_versions v on v.id = a.version_id where a.id = :'art2';
+reset role;

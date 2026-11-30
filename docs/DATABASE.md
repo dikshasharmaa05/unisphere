@@ -38,7 +38,7 @@ published versions stay readable as history.
 | `comments` | moderated discussion | approved: everyone; own pending: author; all: editors | signed-in users post as *pending*; moderation via `moderate_comment()` |
 | `comment_reports` | readers flag approved comments (one per person, optional reason) | reporter, editors | signed-in users (not on own comments); cleared by `moderate_comment` |
 | `likes` | one per user per article | own only (totals in `articles.like_count`) | own |
-| `change_requests` | correction / withdrawal requests | requester, editors | article authors request; editors decide via functions |
+| `change_requests` | correction / withdrawal requests | requester, editors | article authors request (one open per paper, not on withdrawn papers, corrections must describe the change, 5/day); requester may cancel while pending; editors decide via functions |
 | `audit_log` | who did what, when | editors | functions only |
 | `profiles`, `user_roles`, `site_settings` | Phase 2 | see Phase 2 | see Phase 2 |
 
@@ -67,7 +67,9 @@ published versions stay readable as history.
 | `moderation_queue(filter, limit?, offset?)` | editor | `pending` / `reported` / `approved` / `rejected` comments with author email, article, parent, report count + reasons |
 | `moderation_counts()` | editor | waiting + reported counts |
 | `decide_change_request(request_id, approve, note?)` | editor | withdrawal approved → article withdrawn |
-| `start_correction(request_id)` / `publish_correction(request_id)` | editor | open copy of the public version → edit → publish as new public version |
+| `start_correction(request_id)` / `publish_correction(request_id)` | editor | open copy of the public version → edit → publish as new public version (`publish_correction` clears the outdated final PDF and returns its path) |
+| `discard_correction(request_id, note?)` | editor | delete an unpublished correction draft; request → declined |
+| `change_request_queue(filter, limit?, offset?)` / `change_request_counts()` | editor | `pending` / `in_progress` / `completed` / `rejected` with requester, paper and draft version |
 | `published_authors(version_id)` | anyone | public author list (no emails) |
 | `search_articles(q?, discipline?, issue?, types[]?, includes[]?, sort?, limit?, offset?)` | anyone | full-text search (title, DOI, keywords, authors, abstract) with prefix matching; filters; sort `relevance`/`newest`/`oldest`/`liked`/`discussed`; returns keywords, counters and total count. Issue details only for published issues |
 | `archive_issues()` | anyone | published volumes/issues with article counts (archive sidebar) |

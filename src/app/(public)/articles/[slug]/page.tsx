@@ -10,10 +10,12 @@ import { Media } from "@/components/article/Media";
 import { Toc } from "@/components/article/Toc";
 import { Discussion } from "@/components/article/Discussion";
 import { getDiscussion } from "@/lib/comments/queries";
+import { ChangeRequestCard } from "@/components/article/ChangeRequestCard";
+import { getMyRequestForArticle } from "@/lib/changes/queries";
 import { Icon } from "@/components/ui/Icon";
 import { Pill } from "@/components/ui/Pill";
 import { journal } from "@/config/journal";
-import { getFullText, getArticle, hasLiked, type PublicArticle } from "@/lib/articles/queries";
+import { getArticle, getArticleVersion, getFullText, hasLiked, isAuthorOf, type PublicArticle } from "@/lib/articles/queries";
 import { getUser } from "@/lib/auth/session";
 import { apa, bibtex, mla, type CitationData } from "@/lib/citations";
 import { isVerifiedCrawler } from "@/lib/crawler/verify";
@@ -21,7 +23,7 @@ import { siteUrl } from "@/lib/env";
 import { articleTypeLabel } from "@/lib/submissions/labels";
 import { cn } from "@/lib/cn";
 
-type Props = { params: Promise<{ slug: string }> };
+type Props = { params: Promise<{ slug: string }>; searchParams: Promise<{ v?: string }> };
 
 const fmt = (d: string | null) => (d ? new Date(d).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }) : "—");
 const scholarDate = (d: string) => new Date(d).toISOString().slice(0, 10).replace(/-/g, "/");
@@ -44,7 +46,8 @@ function citationData(a: PublicArticle): CitationData {
   };
 }
 
-export async function generateMetadata({ params }: Props): Promise<Metadata> {
+export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
+  const { v: vParam } = await searchParams;
   const { slug } = await params;
   const a = await getArticle(slug);
   if (!a) return { title: "Article not found", robots: { index: false } };
@@ -82,17 +85,23 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     title: a.title,
     description,
     alternates: { canonical: url },
-    robots: a.withdrawn_at ? { index: true, follow: true } : undefined,
+    // Older versions (?v=1) point to the current one and stay out of the index.
+    robots: vParam ? { index: false, follow: true } : undefined,
     openGraph: { type: "article", title: a.title, description, url, publishedTime: a.published_at, authors: a.authors.map((x) => x.full_name), siteName: journal.name },
     twitter: { card: "summary", title: a.title, description },
     other,
   };
 }
 
-export default async function ArticlePage({ params }: Props) {
+export default async function ArticlePage({ params, searchParams }: Props) {
   const { slug } = await params;
-  const a = await getArticle(slug);
-  if (!a) notFound();
+  const { v: vParam } = await searchParams;
+  const cur = await getArticle(slug);
+  if (!cur) notFound();
+  // ?v=N shows an earlier published version (title, abstract, authors, keywords, full text).
+  const old = vParam && /^\d{1,4}$/.test(vParam) ? await getArticleVersion(cur, Number(vParam)) : null;
+  const a = old ? { ...cur, ...old } : cur;
+  const latestCorrection = cur.history.length > 1 ? cur.history[cur.history.length - 1] : null;
   const user = await getUser();
   const crawler = !user && (await isVerifiedCrawler(await headers()));
   const [text, liked, threads] = await Promise.all([
@@ -100,31 +109,32 @@ export default async function ArticlePage({ params }: Props) {
     hasLiked(a.id, user?.id),
     getDiscussion(a.id),
   ]);
+  const [isAuthor, myRequest] = user && !cur.withdrawn_at ? await Promise.all([isAuthorOf(cur.id, user.id), getMyRequestForArticle(cur.id)]) : [false, null];
 
-  const cite = citationData(a);
+  const cite = citationData(cur);
   const formats = { apa: apa(cite), mla: mla(cite), bibtex: bibtex(cite) };
   const url = `${siteUrl()}/articles/${a.slug}`;
-  const toc = [{ id: "abstract", text: "Abstract", level: 2 }, ...(text?.toc ?? []), ...(text?.references ? [{ id: "references", text: "References", level: 2 }] : []), { id: "discussion", text: "Discussion", level: 2 }];
+  const toc = [{ id: "abstract", text: "Abstract", level: 2 }, ...(text?.toc ?? []), ...(text?.references ? [{ id: "references", text: "References", level: 2 }] : []), ...(cur.history.length > 1 ? [{ id: "history", text: "Version history", level: 2 }] : []), { id: "discussion", text: "Discussion", level: 2 }];
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "ScholarlyArticle",
-    headline: a.title,
-    name: a.title,
-    abstract: a.abstract,
+    headline: cur.title,
+    name: cur.title,
+    abstract: cur.abstract,
     url,
-    datePublished: a.published_at,
-    ...(a.doi ? { sameAs: `https://doi.org/${a.doi}`, identifier: { "@type": "PropertyValue", propertyID: "DOI", value: a.doi } } : {}),
-    author: a.authors.map((x) => ({
+    datePublished: cur.published_at,
+    ...(cur.doi ? { sameAs: `https://doi.org/${cur.doi}`, identifier: { "@type": "PropertyValue", propertyID: "DOI", value: cur.doi } } : {}),
+    author: cur.authors.map((x) => ({
       "@type": "Person",
       name: x.full_name,
       ...(x.affiliation ? { affiliation: { "@type": "Organization", name: x.affiliation } } : {}),
       ...(x.orcid ? { sameAs: `https://orcid.org/${x.orcid}` } : {}),
     })),
-    keywords: a.keywords.join(", "),
-    license: a.licence,
+    keywords: cur.keywords.join(", "),
+    license: cur.licence,
     isPartOf: {
       "@type": "PublicationIssue",
-      ...(a.issue ? { issueNumber: String(a.issue.number), isPartOf: { "@type": "PublicationVolume", volumeNumber: String(a.issue.volume), isPartOf: { "@type": "Periodical", name: journal.fullTitle } } } : { isPartOf: { "@type": "Periodical", name: journal.fullTitle } }),
+      ...(cur.issue ? { issueNumber: String(cur.issue.number), isPartOf: { "@type": "PublicationVolume", volumeNumber: String(cur.issue.volume), isPartOf: { "@type": "Periodical", name: journal.fullTitle } } } : { isPartOf: { "@type": "Periodical", name: journal.fullTitle } }),
     },
     publisher: { "@type": "Organization", name: journal.publisher },
     // Paywalled content markup: full text is for members (verified crawlers may index it).
@@ -155,6 +165,27 @@ export default async function ArticlePage({ params }: Props) {
           )}
         </ol>
       </nav>
+
+      {old && (
+        <div role="note" className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-[24px] bg-lime p-5">
+          <p className="text-sm">
+            <strong>You’re reading version {old.version}</strong>
+            {old.published_at_version ? `, published ${fmt(old.published_at_version)}` : ""}. A newer version (v{cur.version}) replaces it. Citations, PDF and discussion refer to the current version.
+          </p>
+          <Link href={`/articles/${cur.slug}`} className="inline-flex min-h-11 items-center rounded-full bg-ink px-5 text-sm font-bold text-white">
+            Read the current version
+          </Link>
+        </div>
+      )}
+
+      {!old && latestCorrection && !cur.withdrawn_at && (
+        <div role="note" className="mt-4 rounded-[24px] bg-aqua p-5 text-sm leading-relaxed">
+          <strong>Corrected on {fmt(latestCorrection.published_at)}.</strong> {latestCorrection.reason?.replace(/^Correction:\s*/, "") ?? ""}{" "}
+          <a href="#history" className="font-bold text-teal-deep underline underline-offset-2">
+            See the version history
+          </a>
+        </div>
+      )}
 
       {a.withdrawn_at && (
         <div role="alert" className="mt-4 rounded-[24px] bg-pink p-5">
@@ -260,15 +291,28 @@ export default async function ArticlePage({ params }: Props) {
 
           {a.history.length > 1 && (
             <section aria-labelledby="history" className="rounded-[28px] bg-surface p-6">
-              <h2 id="history" className="text-lg font-extrabold">Version history</h2>
+              <h2 id="history" className="scroll-mt-6 text-lg font-extrabold">Version history</h2>
               <ol className="mt-3 flex flex-col gap-2 text-sm">
-                {[...a.history].reverse().map((h) => (
-                  <li key={h.version} className="flex flex-wrap gap-x-3 rounded-[16px] bg-bg px-4 py-3">
-                    <span className="font-mono text-xs">v{h.version}</span>
-                    <span className="font-semibold">{fmt(h.published_at)}</span>
-                    <span className="text-muted">{h.version === a.version ? "Current version" : h.reason ?? "Original publication"}</span>
-                  </li>
-                ))}
+                {[...a.history].reverse().map((h) => {
+                  const isCurrent = h.version === cur.version;
+                  const viewing = h.version === a.version;
+                  return (
+                    <li key={h.version}>
+                      <Link
+                        href={isCurrent ? `/articles/${cur.slug}` : `/articles/${cur.slug}?v=${h.version}`}
+                        aria-current={viewing ? "page" : undefined}
+                        className={cn("flex flex-wrap items-center gap-x-3 gap-y-1 rounded-[16px] px-4 py-3 transition-colors", viewing ? "bg-lime" : "bg-bg hover:bg-line")}
+                      >
+                        <span className="font-mono text-xs">v{h.version}</span>
+                        <span className="font-semibold">{fmt(h.published_at)}</span>
+                        <span className="min-w-0 flex-1 text-muted [overflow-wrap:anywhere]">
+                          {h.version === 1 ? "Original publication" : (h.reason ?? "Correction")}
+                        </span>
+                        <span className="text-xs font-bold text-teal-deep">{isCurrent ? "Current" : viewing ? "Viewing" : "Read"}</span>
+                      </Link>
+                    </li>
+                  );
+                })}
               </ol>
             </section>
           )}
@@ -285,13 +329,15 @@ export default async function ArticlePage({ params }: Props) {
             <PdfButton slug={a.slug} signedIn={!!user} />
           </div>
           {toc.length > 1 && <Toc items={toc} />}
-          <div className="rounded-[28px] bg-seafoam p-5 text-[13px] leading-relaxed text-[#2A3B37]">
-            <p className="font-extrabold text-ink">Are you an author of this paper?</p>
-            <p className="mt-1">Published papers can’t be edited directly. Send a correction or withdrawal request to the editorial team.</p>
-            <a href={`mailto:${journal.editorialEmail}?subject=${encodeURIComponent(`Change request: ${a.title} (paper ${a.paper_no})`)}`} className="mt-2 inline-block font-bold text-teal-deep underline underline-offset-2">
-              Request a change
-            </a>
-          </div>
+          {!cur.withdrawn_at && (
+            <ChangeRequestCard
+              articleId={cur.id}
+              slug={cur.slug}
+              signedIn={!!user}
+              isAuthor={isAuthor}
+              request={myRequest ? { id: myRequest.id, type: myRequest.type, status: myRequest.status, created_at: myRequest.created_at, decision_note: myRequest.decision_note } : null}
+            />
+          )}
         </aside>
       </div>
     </article>
