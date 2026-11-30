@@ -34,7 +34,7 @@ export type PublicArticle = {
   issue: { number: number; label: string | null; volume: number } | null;
   authors: { position: number; full_name: string; affiliation: string | null; affiliation_ror: string | null; orcid: string | null; is_corresponding: boolean }[];
   keywords: string[];
-  history: { version: number; published_at: string | null; reason: string | null }[];
+  history: { id: string; version: number; published_at: string | null; reason: string | null }[];
 };
 
 /** Everything public about a published article (works signed out; RLS allows it). Cached per request. */
@@ -54,7 +54,7 @@ export const getArticle = cache(async (slug: string): Promise<PublicArticle | nu
     a.issue_id ? supabase.from("issues").select("number, label, volumes(number)").eq("id", a.issue_id).maybeSingle() : Promise.resolve({ data: null }),
     supabase.rpc("published_authors", { p_version: a.version_id }),
     supabase.from("version_keywords").select("position, keywords(label)").eq("version_id", a.version_id).order("position"),
-    supabase.from("submission_versions").select("version, published_at, reason").eq("submission_id", a.submission_id).not("published_at", "is", null).order("version"),
+    supabase.from("submission_versions").select("id, version, published_at, reason").eq("submission_id", a.submission_id).not("published_at", "is", null).order("version"),
   ]);
   const iss = issue.data as { number: number; label: string | null; volumes: { number: number } | null } | null;
   return {
@@ -69,6 +69,30 @@ export const getArticle = cache(async (slug: string): Promise<PublicArticle | nu
     history: history.data ?? [],
   };
 });
+
+export type ArticleVersionView = Pick<PublicArticle, "title" | "abstract" | "authors" | "keywords" | "version" | "version_id"> & { published_at_version: string | null };
+
+/** An earlier PUBLISHED version of an article, for the version history (RLS: published versions are public). */
+export async function getArticleVersion(article: PublicArticle, versionNo: number): Promise<ArticleVersionView | null> {
+  const h = article.history.find((x) => x.version === versionNo);
+  if (!h || versionNo === article.version) return null;
+  const supabase = await createClient();
+  const [{ data: v }, authors, kw] = await Promise.all([
+    supabase.from("submission_versions").select("title, abstract, version, published_at").eq("id", h.id).not("published_at", "is", null).maybeSingle(),
+    supabase.rpc("published_authors", { p_version: h.id }),
+    supabase.from("version_keywords").select("position, keywords(label)").eq("version_id", h.id).order("position"),
+  ]);
+  if (!v) return null;
+  return {
+    version_id: h.id,
+    version: v.version,
+    title: v.title ?? "",
+    abstract: v.abstract ?? "",
+    authors: (authors.data ?? []) as PublicArticle["authors"],
+    keywords: ((kw.data ?? []) as { keywords: unknown }[]).map((k) => (k.keywords as { label: string } | null)?.label ?? "").filter(Boolean),
+    published_at_version: v.published_at,
+  };
+}
 
 export type ArticleFullText = {
   html: string;
