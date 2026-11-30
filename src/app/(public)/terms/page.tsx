@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { LegalPage } from "@/components/layout/LegalPage";
 import { journal } from "@/config/journal";
 
-export const metadata: Metadata = { title: "Terms of use", description: `Terms for using ${journal.name}.` };
+export const metadata: Metadata = { title: "Terms of use", description: `Terms for using ${journal.name}.`, alternates: { canonical: "/terms" } };
 
 export default function TermsPage() {
   return (

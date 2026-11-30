@@ -128,8 +128,19 @@ Admin (editor/admin): `/admin` → submissions, change-requests, comments, issue
 8. **Comments, likes, share + moderation queue** ✅: Discussion section on the article page (design): moderated comments, one-level replies, author/editor badges, own pending/rejected comments visible to the commenter (with the editor's note), delete own pending, report with reason, posting limits (5 per 10 min, 20 waiting), closed on withdrawn papers, HTML always escaped; editors' comments publish immediately. Editorial desk `/admin/comments`: Waiting / Reported / Published / Rejected tabs, approve / reject / remove with note, report reasons, sidebar badge (waiting + reported). Homepage like button works for signed-in readers. Migration `20261201100000_discussion` (`comment_reports`, `moderation_queue`, `moderation_counts`, `get_article_comments` v2, insert guard). Live e2e `scripts/e2e-discussion.mjs`.
 9. **Change requests + version history** ✅: authors request a correction (with proposed changes) or a withdrawal from the article page (authors only; one open request per paper; cancel while pending; status + editor's note on the card and the dashboard). Editorial desk `/admin/change-requests` (New / Corrections in progress / Completed / Declined): approve or decline with a note; approving a correction opens a draft of a new version (`/admin/change-requests/[id]`: title, abstract, keywords, full text) to publish or discard; approving a withdrawal marks the paper withdrawn with a public notice. Publishing a correction clears the outdated typeset PDF. Article page: “Corrected on …” notice, version history with earlier versions readable at `?v=N` (noindex; citations stay on the current version). Migration `20261208100000_change_requests`. Live e2e `scripts/e2e-changes.mjs`.
 10. **Emails** ✅ (Resend; delivery switches on with `RESEND_API_KEY` + `EMAIL_FROM`): notifications for submission/revision received, reviewer invitation (no author names), review submitted, decision (with note), published, comment approved/not published, replies, change requests and their outcomes, editor alerts. All recorded in `email_outbox` (dedupe per event, opt-outs `notify_comments` / `notify_editorial`, test addresses never delivered) and visible with previews in the desk's **Email log** (retry failed). Sent after the action responds (`after()`). Account → Email notifications. `/api/health` reports `email`. Supabase auth emails move to Resend SMTP + branded templates with `scripts/setup-auth-email.mjs` once the Resend domain is verified. See `docs/EMAIL.md`. Migration `20261215100000_email`. Live e2e `scripts/e2e-email.mjs`.
-11. **SEO**: sitemap.xml, robots.txt, canonical URLs, Crossref deposit XML generator + admin export.
-12. **Testing & deployment**: Vitest (citations, crossref, crawler check), Playwright e2e for key flows, RLS tests, Vercel deploy.
+11. **SEO + Crossref** ✅: `robots.txt` (private areas blocked, article PDFs crawlable, previews fully blocked) and a live `sitemap.xml` (every published paper with lastmod; placeholder pages excluded until they have content); canonical URLs; Open Graph/Twitter share images (Manrope, per-article card with discipline, title, authors, paper no.); homepage JSON-LD (Periodical + archive search). Editorial desk **DOIs & Crossref**: config checklist (prefix, ISSN, depositor, registrant), assign DOIs from a pattern (`journal.crossref.doiSuffix`), download Crossref 5.3.1 deposit XML (issues grouped, names split, ORCID/ROR, JATS abstract, licence, pages, article number), batch history, mark registered. Migration `20261222100000_crossref`. Unit tests for the XML; live e2e `scripts/e2e-seo.mjs`.
+12. **Email automation** (in-app, sent through Resend; client request): every switch and timing configurable in the desk.
+    - *Reminders* (scheduled job, Vercel Cron → protected route): reviewers 3 days before and on/after the due date; authors with a revision requested or an unfinished draft (7 / 21 days); editors' weekly digest of waiting items (new submissions, reviews due, comments, change requests).
+    - *Newsletter*: readers opt in (account + footer/homepage form with double opt-in for visitors); new-paper / new-issue announcements and an optional monthly digest; one-click unsubscribe (`List-Unsubscribe`) on every bulk email.
+    - *Campaigns*: editors write a call for papers or announcement in the desk (preview, test send, audience: newsletter subscribers / authors / reviewers), send now or schedule; per-recipient status in the email log.
+    - *Welcome email* after sign-up verification.
+    - Sending: batched with rate limits; bulk mail separated from transactional (own unsubscribe + preferences).
+13. **Payments — Razorpay** (client request; INR, UPI/cards/netbanking, GST invoices): every fee configurable in the desk (on/off, amount, currency, tax).
+    - *Default:* **publication fee (APC)** — after acceptance the author pays via Razorpay Checkout; publishing waits for payment unless an editor grants a **waiver / discount** (full or %). Optional **submission fee** (off by default).
+    - *Optional:* **reader membership** (Razorpay Subscriptions, monthly/yearly) gating full text/PDF — off by default; free accounts keep today's access when off.
+    - Orders created server-side; payment confirmed only by verified signature + **webhook** (idempotent); `payments` / `invoices` tables with RLS; receipts/invoices (PDF, GST fields) emailed and on the dashboard; refunds by admins; payments report + CSV export in the desk.
+    - Needs from the client: Razorpay account (test keys first, live keys + KYC before launch), GSTIN and invoice details, fee amounts.
+14. **Testing & deployment**: Vitest, Playwright e2e for key flows, RLS tests, Razorpay test-mode payments, Vercel deploy + cron, launch checklist.
 
 ## 6. Decisions
 
@@ -146,8 +157,13 @@ Admin (editor/admin): `/admin` → submissions, change-requests, comments, issue
     `reviewer_id` / names (comments-to-author only); `reviews` base table is readable by the reviewer and editors only.
   - In single-blind mode the reviewer view additionally exposes author names/affiliations/ORCID.
 - **Journal identity**: placeholders stay in `src/config/journal.ts` until real values exist.
+- **Payments**: Razorpay (client is India-based; INR, UPI). Default product: publication fee (APC) with editor waivers; submission fee and reader membership built but off by default.
+- **Email automation**: built into the app (no external marketing tool), sent through Resend; reminders, newsletter, campaigns, welcome email.
 
 ## 7. Open questions (later phases)
+
+- Payments: fee amounts (APC / submission fee / membership), GST details, refund policy, who may grant waivers.
+- Automation: reminder timings, digest frequency, sender name for newsletters.
 
 1. Resend: sending domain and from-address (email phase).
 2. Real journal identity values: ISSN, DOI prefix (Crossref membership), publisher name, licence, editorial email.

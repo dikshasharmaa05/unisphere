@@ -34,12 +34,13 @@ published versions stay readable as history.
 | `submission_files` | manuscript, images, figures, datasets, video, supplementary | author & editors; signed-in users once published | author: own open version (limits enforced) |
 | `reviews` | assignments, recommendation, comments | the reviewer, editors — **never the author** | reviewer: own draft review; assignment via functions |
 | `editorial_decisions` | accept / revise / decline + note | editors, submitting author | via `record_decision()` |
-| `articles` | published record: slug, paper no., received/accepted dates, DOI, issue, pages, licence, PDF, counters, search | everyone | editors (DOI, issue, pages, licence, PDF, featured); creation via `publish_submission()` |
+| `articles` | published record: slug, paper no., received/accepted dates, DOI (+ `doi_deposited_at`), issue, pages, licence, PDF, counters, search | everyone | editors (DOI, issue, pages, licence, PDF, featured); creation via `publish_submission()` |
 | `comments` | moderated discussion | approved: everyone; own pending: author; all: editors | signed-in users post as *pending*; moderation via `moderate_comment()` |
 | `comment_reports` | readers flag approved comments (one per person, optional reason) | reporter, editors | signed-in users (not on own comments); cleared by `moderate_comment` |
 | `likes` | one per user per article | own only (totals in `articles.like_count`) | own |
 | `change_requests` | correction / withdrawal requests | requester, editors | article authors request (one open per paper, not on withdrawn papers, corrections must describe the change, 5/day); requester may cancel while pending; editors decide via functions |
 | `audit_log` | who did what, when | editors | functions only |
+| `crossref_batches` | deposit files generated (batch id, papers, who/when) | editors | editors |
 | `email_outbox` | every notification: recipient, template, rendered subject/body, status (`logged` / `queued` / `sent` / `failed` / `skipped`), dedupe key | editors | server only (service role) |
 | `profiles`, `user_roles`, `site_settings` | Phase 2 (+ `notify_comments`, `notify_editorial` opt-outs) | see Phase 2 | see Phase 2 |
 

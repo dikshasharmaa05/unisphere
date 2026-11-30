@@ -218,16 +218,21 @@ try {
 
   // 9. Settings: review model switch
   await boss.goto(`${BASE}/admin/settings`);
+  const model = async (want) => {
+    for (let i = 0; i < 40; i++) {
+      const { data } = await admin.from("site_settings").select("value").eq("key", "review_model").single();
+      if (data.value === want) return true;
+      await new Promise((r) => setTimeout(r, 400));
+    }
+    return false;
+  };
   await boss.getByRole("radio", { name: /Single-blind/ }).click();
   await boss.getByRole("dialog").getByRole("button", { name: "Switch" }).click();
-  await boss.waitForTimeout(1500);
-  const { data: m1 } = await admin.from("site_settings").select("value").eq("key", "review_model").single();
-  check("admin switched to single-blind", m1.value === "single_blind");
+  check("admin switched to single-blind", await model("single_blind"));
+  await boss.getByRole("dialog").waitFor({ state: "hidden", timeout: 10000 }).catch(() => {});
   await boss.getByRole("radio", { name: /Double-blind/ }).click();
   await boss.getByRole("dialog").getByRole("button", { name: "Switch" }).click();
-  await boss.waitForTimeout(1500);
-  const { data: m2 } = await admin.from("site_settings").select("value").eq("key", "review_model").single();
-  check("switched back to double-blind", m2.value === "double_blind");
+  check("switched back to double-blind", await model("double_blind"));
   await ed.goto(`${BASE}/admin/settings`);
   check("editor cannot change settings", await ed.getByRole("radio", { name: /Single-blind/ }).isDisabled());
 
