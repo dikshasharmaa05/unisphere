@@ -4,6 +4,7 @@ const nextConfig: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
   // Bundle the PDF fonts with the route that generates article PDFs.
+  images: { formats: ["image/avif", "image/webp"] },
   outputFileTracingIncludes: {
     "/articles/[slug]/pdf": ["./src/lib/pdf/fonts/**"],
     // Share images read Manrope from disk (next/og ImageResponse).

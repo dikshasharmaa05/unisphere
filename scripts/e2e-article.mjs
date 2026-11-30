@@ -160,7 +160,8 @@ try {
   check("citation_publication_date YYYY/MM/DD", /^\d{4}\/\d{2}\/\d{2}$/.test((await metas(an, "citation_publication_date"))[0] ?? ""));
   check("citation_firstpage/lastpage + journal title", (await metas(an, "citation_firstpage"))[0] === "5" && (await metas(an, "citation_lastpage"))[0] === "14" && !!(await metas(an, "citation_journal_title"))[0]);
   check("citation_abstract_html_url", !!(await metas(an, "citation_abstract_html_url"))[0]?.endsWith(`/articles/${art.slug}`));
-  const ld = JSON.parse((await an.locator('script[type="application/ld+json"]').first().textContent()) ?? "{}");
+  const ldRaw = JSON.parse((await an.locator('script[type="application/ld+json"]').first().textContent()) ?? "{}");
+  const ld = (Array.isArray(ldRaw) ? ldRaw : [ldRaw]).find((x) => x["@type"] === "ScholarlyArticle") ?? {};
   check("JSON-LD ScholarlyArticle, paywalled part", ld["@type"] === "ScholarlyArticle" && ld.isAccessibleForFree === false && ld.hasPart?.cssSelector === ".paywalled-body");
   check("meta box: DOI, paper no., received", (await an.getByRole("link", { name: DOI }).isVisible()) && (await an.getByText("Received").isVisible()));
   const pdfAnon = await anonCtx.request.get(`${artUrl}/pdf`, { maxRedirects: 0 });

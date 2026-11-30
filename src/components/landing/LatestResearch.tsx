@@ -30,9 +30,12 @@ export function LatestResearch({ papers = latestPapers, signedIn = false }: { pa
       <Reveal stagger variant="zoom" className="mt-10 grid grid-cols-[repeat(auto-fit,minmax(min(300px,100%),1fr))] gap-5">
         {papers.map((p) => (
           <TiltCard key={p.href + p.title} cursor="Read" className="rounded-[28px]">
-            <Card as="article" className="flex h-full min-h-[360px] flex-col gap-4 p-6 sm:p-[26px]">
+            <Card as="article" data-nosnippet={p.articleId ? undefined : ""} className="flex h-full min-h-[360px] flex-col gap-4 p-6 sm:p-[26px]">
               <div className="flex items-center justify-between gap-2.5">
-                <Pill tone={p.tone}>{p.field}</Pill>
+                <span className="flex flex-wrap items-center gap-1.5">
+                  <Pill tone={p.tone}>{p.field}</Pill>
+                  {!p.articleId && <Pill tone="bg" size="xs" title="Sample card — shown until the first papers are published">Example</Pill>}
+                </span>
                 <MonoLabel>{p.meta}</MonoLabel>
               </div>
               <h3 className="text-[22px] font-bold leading-[1.25] tracking-[-0.02em]">

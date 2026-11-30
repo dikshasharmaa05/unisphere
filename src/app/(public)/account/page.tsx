@@ -5,6 +5,7 @@ import { Pill } from "@/components/ui/Pill";
 import { signOutAction } from "@/lib/auth/actions";
 import { requireUser } from "@/lib/auth/session";
 import { NotificationsForm } from "./NotificationsForm";
+import { PublicProfileForm } from "./PublicProfileForm";
 import { ProfileForm } from "./ProfileForm";
 
 export const metadata: Metadata = { title: "Your account", robots: { index: false } };
@@ -31,6 +32,12 @@ export default async function AccountPage() {
               orcid: p?.orcid ?? "",
             }}
           />
+          <div id="author-page" className="mt-10 scroll-mt-6 border-t border-line pt-8">
+            <h2 className="text-xl font-extrabold tracking-[-0.02em]">Public author page</h2>
+            <div className="mt-4">
+              <PublicProfileForm bio={p?.bio ?? ""} publicProfile={p?.public_profile ?? true} handle={p?.handle ?? null} />
+            </div>
+          </div>
         </div>
 
         <aside className="flex min-w-0 flex-[1_1_280px] flex-col gap-3.5">

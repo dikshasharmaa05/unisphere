@@ -6,9 +6,11 @@ import { QuickLook } from "@/components/archive/QuickLook";
 import { AnimatedGlobe } from "@/components/landing/AnimatedGlobe";
 import { Icon } from "@/components/ui/Icon";
 import { MonoLabel, Pill } from "@/components/ui/Pill";
-import { archiveHref, INCLUDES, isFiltered, PAGE_SIZE, pageList, parseArchiveParams, toggle, type ArchiveQuery, type Include } from "@/lib/archive/params";
+import { archiveHref, INCLUDES, isFiltered, landingOf, PAGE_SIZE, pageList, parseArchiveParams, toggle, type ArchiveQuery, type Include } from "@/lib/archive/params";
 import { getArchiveIssues, getDisciplines, searchArchive, type ArchiveRow, type Discipline } from "@/lib/archive/queries";
 import { cn } from "@/lib/cn";
+import { journal } from "@/config/journal";
+import { breadcrumbLd, ldJson } from "@/lib/seo/jsonld";
 import { articleTypeLabel } from "@/lib/submissions/labels";
 
 type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
@@ -19,6 +21,25 @@ const fullDate = (d: string) => new Date(d).toLocaleDateString("en-GB", { day: "
 
 export async function generateMetadata({ searchParams }: Props): Promise<Metadata> {
   const q = parseArchiveParams(await searchParams);
+  const landing = landingOf(q);
+  if (landing?.kind === "discipline") {
+    const d = (await getDisciplines()).find((x) => x.slug === landing.slug);
+    if (d)
+      return {
+        title: `${d.name} research papers`,
+        description: `Peer-reviewed ${d.name} papers published in ${journal.fullTitle} — browse the latest research, abstracts free to read.`,
+        alternates: { canonical: `/archive?discipline=${d.slug}` },
+      };
+  }
+  if (landing?.kind === "issue") {
+    const i = (await getArchiveIssues()).find((x) => x.volume === landing.volume && x.issue === landing.issue);
+    if (i)
+      return {
+        title: `Volume ${i.volume}, Issue ${i.issue}`,
+        description: `Table of contents for ${journal.fullTitle}, Volume ${i.volume}, Issue ${i.issue}${i.label && !i.label.startsWith("[") ? ` (${i.label})` : ""}: ${i.article_count} peer-reviewed ${i.article_count === 1 ? "paper" : "papers"}.`,
+        alternates: { canonical: `/archive?volume=${i.volume}&issue=${i.issue}` },
+      };
+  }
   const filtered = isFiltered(q) || q.page > 1 || q.sort !== "newest" || q.view !== "list";
   return {
     title: q.q ? `“${q.q}” — Archive` : "Archive",
@@ -36,6 +57,8 @@ export default async function ArchivePage({ searchParams }: Props) {
   const toneOf = new Map(disciplines.map((d) => [d.slug, d.tone]));
   const disciplineName = disciplines.find((d) => d.slug === query.discipline)?.name;
   const activeIssue = issues.find((i) => i.volume === query.volume && i.issue === query.issue);
+  const landing = landingOf(query);
+  const landingTitle = landing?.kind === "discipline" && disciplineName ? disciplineName : landing?.kind === "issue" && activeIssue ? `Volume ${activeIssue.volume} · Issue ${activeIssue.issue}` : null;
 
   return (
     <div className="container-page pt-2">
@@ -45,10 +68,16 @@ export default async function ArchivePage({ searchParams }: Props) {
           <AnimatedGlobe interactive={false} className="w-full" />
         </div>
         <div className="relative max-w-[760px]">
-          <p className="eyebrow text-muted">Archive</p>
+          <p className="eyebrow text-muted">{landing?.kind === "discipline" ? "Discipline" : landing?.kind === "issue" ? "Issue" : "Archive"}</p>
           <h1 id="archive-title" className="mt-3.5 text-[clamp(36px,5.4vw,68px)] font-extrabold leading-[0.98] tracking-[-0.05em]">
-            Search every paper we’ve published.
+            {landingTitle ?? "Search every paper we’ve published."}
           </h1>
+          {landingTitle && (
+            <script
+              type="application/ld+json"
+              dangerouslySetInnerHTML={{ __html: ldJson(breadcrumbLd([["Home", "/"], ["Archive", "/archive"], [landingTitle, landing?.kind === "discipline" ? `/archive?discipline=${query.discipline}` : `/archive?volume=${query.volume}&issue=${query.issue}`]])) }}
+            />
+          )}
           <form action="/archive" method="get" role="search" className="mt-8">
             <label htmlFor="archive-q" className="text-[13px] font-bold">
               Search by title, author, keyword or DOI

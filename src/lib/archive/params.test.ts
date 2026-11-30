@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { archiveHref, pageList, parseArchiveParams, toggle } from "./params";
+import { archiveHref, landingOf, pageList, parseArchiveParams, toggle } from "./params";
 
 describe("parseArchiveParams", () => {
   it("defaults", () => {
@@ -51,5 +51,16 @@ describe("helpers", () => {
     expect(pageList(1, 3)).toEqual([1, 2, 3]);
     expect(pageList(6, 20)).toEqual([1, "…", 5, 6, 7, "…", 20]);
     expect(pageList(1, 20)).toEqual([1, 2, "…", 20]);
+  });
+});
+
+describe("landingOf", () => {
+  it("discipline and issue views are landings; anything else isn't", () => {
+    expect(landingOf(parseArchiveParams({ discipline: "engineering" }))).toEqual({ kind: "discipline", slug: "engineering" });
+    expect(landingOf(parseArchiveParams({ volume: "1", issue: "3" }))).toEqual({ kind: "issue", volume: 1, issue: 3 });
+    expect(landingOf(parseArchiveParams({ discipline: "engineering", page: "2" }))).toBeNull();
+    expect(landingOf(parseArchiveParams({ discipline: "engineering", q: "x" }))).toBeNull();
+    expect(landingOf(parseArchiveParams({ discipline: "engineering", volume: "1", issue: "1" }))).toBeNull();
+    expect(landingOf(parseArchiveParams({}))).toBeNull();
   });
 });

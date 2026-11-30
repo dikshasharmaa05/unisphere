@@ -396,3 +396,38 @@ select case when count(*) = 0 then 'PASS batches are editors-only' else 'FAIL' e
 :as_anon
 select case when count(*) = 1 then 'PASS deposit date readable publicly (articles are public)' else 'FAIL' end from public.articles where id = :'art2' and doi_deposited_at is not null;
 reset role;
+
+\echo '── 19. Public author pages & editorial board'
+reset role;
+select case when handle ~ '^alice-author-[0-9a-f]{6}$' then 'PASS handle generated from name' else 'FAIL handle ' || coalesce(handle, 'null') end from public.profiles where id = :A;
+select case when public.slugify_name('Zoë Ångström-Ñúñez') = 'zoe-angstrom-nunez' then 'PASS slugify handles accents' else 'FAIL ' || public.slugify_name('Zoë Ångström-Ñúñez') end;
+select handle as alice_handle from public.profiles where id = :A \gset
+select handle as xia_handle from public.profiles where id = :X \gset
+:as_alice
+update public.profiles set bio = 'Sleep researcher.' where id = :A;
+\echo 'expect error: users cannot seat themselves on the board'
+update public.profiles set board_title = 'Editor-in-Chief' where id = :A;
+:as_anon
+select case when count(*) = 1 and min(bio) = 'Sleep researcher.' then 'PASS published author has a public page with bio' else 'FAIL author page' end from public.public_author(:'alice_handle');
+select case when count(*) >= 1 then 'PASS author page lists papers' else 'FAIL papers' end from public.public_author_articles(:'alice_handle');
+select case when count(*) = 0 then 'PASS reader without papers has no public page' else 'FAIL' end from public.public_author(:'xia_handle');
+select case when bool_or(author_handle = :'alice_handle') then 'PASS article author list links the public page' else 'FAIL link' end from public.published_authors(:'pubv');
+\echo 'expect error: no email column on public author'
+select email from public.public_author(:'alice_handle');
+:as_editor
+\echo 'expect error: editors cannot change the board (admins only)'
+select public.set_board_member(:X, 'Associate Editor');
+reset role;
+insert into public.user_roles (user_id, role) values (:E, 'admin');
+:as_editor
+select public.set_board_member(:X, 'Associate Editor', 2::smallint);
+:as_anon
+select case when count(*) = 1 and min(board_title) = 'Associate Editor' then 'PASS editorial board lists seated members' else 'FAIL board' end from public.editorial_board();
+select case when count(*) = 1 then 'PASS board member gets a public page' else 'FAIL' end from public.public_author(:'xia_handle');
+:as_alice
+update public.profiles set public_profile = false where id = :A;
+:as_anon
+select case when count(*) = 0 then 'PASS opting out hides the author page' else 'FAIL opt-out' end from public.public_author(:'alice_handle');
+select case when bool_and(author_handle is null) then 'PASS opted-out author not linked' else 'FAIL' end from public.published_authors(:'pubv');
+reset role;
+select case when public.slugify_name('Łukasz Wójcik ÿ') = 'lukasz-wojcik-y' and public.slugify_name('') = 'author' then 'PASS slugify maps every accent' else 'FAIL ' || public.slugify_name('Łukasz Wójcik ÿ') end;

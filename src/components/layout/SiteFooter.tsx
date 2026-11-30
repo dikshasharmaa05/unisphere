@@ -2,22 +2,24 @@ import Link from "next/link";
 import { journal } from "@/config/journal";
 import { LogoMark } from "@/components/ui/Icon";
 import { SplitReveal } from "@/components/motion/SplitReveal";
+import { getJournalFacts } from "@/lib/journal/facts";
 
-const columns = [
+const columnsFor = (current: { volume: number; issue: number } | null) => [
   {
     title: "Journal",
     links: [
       { href: "/archive", label: "Archive" },
-      { href: "/archive?issue=current", label: "Current issue" },
+      { href: current ? `/archive?volume=${current.volume}&issue=${current.issue}` : "/archive", label: "Current issue" },
+      { href: "/about", label: "About the journal" },
       { href: "/#indexing", label: "Indexing" },
     ],
   },
   {
     title: "Authors",
     links: [
-      { href: "/#guidelines", label: "Guidelines" },
+      { href: "/guidelines", label: "Guidelines" },
       { href: "/submit", label: "Submit article" },
-      { href: "/#guidelines", label: "Ethics & policies" },
+      { href: "/about/ethics", label: "Ethics & policies" },
     ],
   },
   {
@@ -31,7 +33,9 @@ const columns = [
   },
 ];
 
-export function SiteFooter() {
+export async function SiteFooter() {
+  const { currentIssue } = await getJournalFacts();
+  const columns = columnsFor(currentIssue);
   return (
     <footer className="container-page pb-12 pt-20">
       <div className="flex flex-wrap justify-between gap-10 border-t border-line-strong pt-10">

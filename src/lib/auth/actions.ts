@@ -164,3 +164,19 @@ export async function updateNotificationsAction(input: unknown): Promise<{ ok: b
   revalidatePath("/account");
   return { ok: true, message: "Notification settings saved." };
 }
+
+const publicProfileSchema = z.object({ bio: z.string().trim().max(1500, "Keep your bio under 1,500 characters."), publicProfile: z.boolean() });
+
+/** Bio + whether the public author page is shown (own row; column grants limit what can change). */
+export async function updatePublicProfileAction(input: unknown): Promise<{ ok: boolean; message: string }> {
+  const user = await getUser();
+  if (!user) return { ok: false, message: "Sign in first." };
+  const p = publicProfileSchema.safeParse(input);
+  if (!p.success) return { ok: false, message: p.error.issues[0]?.message ?? "Invalid input." };
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("profiles").update({ bio: p.data.bio || null, public_profile: p.data.publicProfile }).eq("id", user.id).select("handle").single();
+  if (error) return { ok: false, message: "Couldn’t save." };
+  revalidatePath("/account");
+  if (data?.handle) revalidatePath(`/authors/${data.handle}`);
+  return { ok: true, message: "Saved." };
+}

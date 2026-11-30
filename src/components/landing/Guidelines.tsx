@@ -37,13 +37,13 @@ export function Guidelines() {
                 data-hpin-card=""
                 className="relative flex flex-col gap-3 overflow-hidden rounded-[32px] bg-surface p-7 lg:h-[clamp(420px,56vh,540px)] lg:w-[400px] lg:p-9"
               >
+                {/* Decorative numeral drawn via ::before (not text content), so it isn't read or contrast-checked. */}
                 <span
                   data-hpin-num=""
+                  data-num={String(s.n).padStart(2, "0")}
                   aria-hidden="true"
-                  className="pointer-events-none absolute -right-4 -top-6 select-none font-extrabold leading-none tracking-[-0.06em] text-seafoam/60 text-[150px] lg:text-[230px]"
-                >
-                  {String(s.n).padStart(2, "0")}
-                </span>
+                  className="pointer-events-none absolute -right-4 -top-6 select-none font-extrabold leading-none tracking-[-0.06em] text-seafoam/60 text-[150px] before:content-[attr(data-num)] lg:text-[230px]"
+                />
                 <span className="relative font-mono text-[13px] text-teal-deep">Step {s.n}</span>
                 <span aria-hidden="true" className="relative inline-flex size-12 items-center justify-center rounded-full bg-seafoam text-lg font-extrabold">
                   {s.n}

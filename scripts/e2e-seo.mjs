@@ -95,7 +95,7 @@ try {
   const sitemap = await (await fetch(`${BASE}/sitemap.xml`)).text();
   check("sitemap lists newly published papers", sitemap.includes(`/articles/${A.slug}</loc>`) && sitemap.includes(`/articles/${B.slug}</loc>`));
   check("sitemap has lastmod for papers", new RegExp(`/articles/${A.slug}</loc>\\s*<lastmod>`).test(sitemap));
-  check("sitemap excludes private + placeholder pages", !/\/(admin|dashboard|submit|about|guidelines)</.test(sitemap));
+  check("sitemap excludes private pages", !/\/(admin|dashboard|submit|review|account)[<?/]/.test(sitemap));
 
   // 2. Article meta
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
@@ -114,7 +114,7 @@ try {
   await p.goto(`${BASE}/sign-in`);
   check("sign-in page is noindex", ((await meta('meta[name="robots"]')) ?? "").includes("noindex"));
   await p.goto(`${BASE}/guidelines`);
-  check("placeholder guidelines page is noindex", ((await meta('meta[name="robots"]')) ?? "").includes("noindex"));
+  check("guidelines page is indexable", (await p.locator('meta[name="robots"][content*="noindex"]').count()) === 0);
 
   // 3. Crossref desk
   const edCtx = await browser.newContext({ viewport: { width: 1440, height: 1000 }, acceptDownloads: true });
@@ -147,11 +147,70 @@ try {
   await ap.goto(`${BASE}/admin/crossref`);
   check("non-editor blocked from the Crossref page", /\/forbidden/.test(ap.url()));
 
-  // 5. Phone
+  // 5. Content pages, landings, author pages, board, internal links
+  await admin.from("profiles").update({ bio: `Sleep researcher at Lund University. (${stamp})` }).eq("id", U.author.id);
+  const { data: prof } = await admin.from("profiles").select("handle").eq("id", U.author.id).single();
+  const authorPath = `/authors/${prof.handle}`;
+  const seen = {};
+  for (const [path, h1] of [["/about", "About Unisphere"], ["/guidelines", "Author guidelines"], ["/about/ethics", "Ethics & policies"], ["/about/contact", "Contact the editorial office"], [authorPath, "Zoë van der Berg"], [`/archive?volume=${volNo}&issue=1`, `Volume ${volNo} · Issue 1`], ["/archive?discipline=life-sciences", "Life Sciences"]]) {
+    await p.goto(`${BASE}${path}`);
+    const h1s = await p.locator("h1").allTextContents();
+    const robots = (await p.locator('meta[name="robots"]').getAttribute("content").catch(() => null)) ?? "";
+    const canon = (await p.locator('link[rel="canonical"]').getAttribute("href").catch(() => null)) ?? "";
+    const desc = (await p.locator('meta[name="description"]').getAttribute("content").catch(() => null)) ?? "";
+    const crumbs = await p.locator('script[type="application/ld+json"]').evaluateAll((els) => els.some((e) => e.textContent.includes("BreadcrumbList")));
+    const title = await p.title();
+    seen[title] = (seen[title] ?? 0) + 1;
+    check(`${path.replace(prof.handle, ":author")}: one H1, indexable, canonical, description, breadcrumbs`, h1s.length === 1 && h1s[0].trim() === h1 && !robots.includes("noindex") && canon.endsWith(path.replace(/&/g, "&")) && desc.length >= 50 && desc.length <= 160 && crumbs, `${h1s.join("|")} robots=${robots} canon=${canon.slice(-40)} desc=${desc.length}`);
+  }
+  check("titles are unique across pages", Object.values(seen).every((n) => n === 1), JSON.stringify(seen));
+  await p.goto(`${BASE}${authorPath}`);
+  check("author page: bio, ORCID, papers list", (await p.getByText(`Sleep researcher at Lund University. (${stamp})`).isVisible()) && (await p.getByRole("link", { name: /SEO E2E: sleep/ }).isVisible()));
+  const pld = await p.locator('script[type="application/ld+json"]').first().textContent();
+  check("author page JSON-LD: ProfilePage + Person with ORCID", pld.includes('"ProfilePage"') && pld.includes("https://orcid.org/0000-0002-1825-0097"));
+  await p.goto(`${BASE}/articles/${A.slug}`);
+  check("article links its author page", await p.getByRole("link", { name: "Zoë van der Berg" }).first().getAttribute("href") === authorPath);
+  check("article: About the authors with bio", await p.getByRole("heading", { name: "About the authors" }).isVisible());
+  check("article: related papers in the discipline", (await p.getByRole("heading", { name: /^More in / }).isVisible()) && (await p.getByRole("link", { name: /SEO E2E: online first/ }).isVisible()));
+  const ald = await p.locator('script[type="application/ld+json"]').first().textContent();
+  check("article JSON-LD: breadcrumbs + author url", ald.includes("BreadcrumbList") && ald.includes(authorPath));
+  check("article meta description ≤ 160 chars", ((await p.locator('meta[name="description"]').getAttribute("content")) ?? "").length <= 160);
+  await p.goto(`${BASE}/about/editorial-board`);
+  const emptyBoard = (await admin.from("profiles").select("id", { count: "exact", head: true }).not("board_title", "is", null)).count === 0;
+  if (emptyBoard) check("empty editorial board is noindex", ((await p.locator('meta[name="robots"]').getAttribute("content")) ?? "").includes("noindex"));
+  const sm2 = await (await fetch(`${BASE}/sitemap.xml`)).text();
+  const { DOMParser } = require("@xmldom/xmldom");
+  const xmlErrors = [];
+  new DOMParser({ errorHandler: { warning: () => {}, error: (m) => xmlErrors.push(m), fatalError: (m) => xmlErrors.push(m) } }).parseFromString(sm2, "text/xml");
+  check("sitemap is valid XML (escaped &)", xmlErrors.length === 0, xmlErrors.join("; ").slice(0, 200));
+  const want = ["/about<", "/guidelines<", "/about/ethics<", `/archive?discipline=life-sciences<`, `volume=${volNo}&amp;issue=1<`, `${authorPath}<`];
+  check("sitemap: content pages, landings, author pages", want.every((x) => sm2.includes(x)), want.filter((x) => !sm2.includes(x)).join(", "));
+  // Crawl internal links from key pages: no 404s, no redirects
+  const links = new Set();
+  for (const path of ["/", "/about", "/guidelines", `/articles/${A.slug}`, authorPath, "/archive"]) {
+    await p.goto(`${BASE}${path}`);
+    for (const h of await p.locator("a[href^='/']").evaluateAll((els) => els.map((e) => e.getAttribute("href")))) {
+      const u = h.split("#")[0];
+      if (u && !/^\/(admin|dashboard|submit|review|account|sign-in|auth)/.test(u) && !u.endsWith("/pdf")) links.add(u);
+    }
+  }
+  const bad = [];
+  for (const u of links) {
+    const r = await fetch(`${BASE}${u}`, { redirect: "manual" });
+    if (r.status !== 200) bad.push(`${u} ${r.status}`);
+  }
+  check(`internal links: all 200, no redirects (${links.size} checked)`, bad.length === 0, bad.join(", "));
+  const noAlt = await p.locator("img:not([alt])").count();
+  check("images have alt text", noAlt === 0);
+
+  // 6. Phone
   const ph = await browser.newContext({ viewport: { width: 360, height: 780 }, isMobile: true, hasTouch: true });
   const pe = await signIn(ph, U.editor, "/admin/crossref");
-  const w = await pe.evaluate(() => document.documentElement.scrollWidth);
-  check("360px /admin/crossref: no horizontal scroll", w <= 360, `${w}px`);
+  for (const path of ["/admin/crossref", "/about", "/guidelines", "/about/ethics"]) {
+    await pe.goto(`${BASE}${path}`);
+    const w = await pe.evaluate(() => document.documentElement.scrollWidth);
+    check(`360px ${path}: no horizontal scroll`, w <= 360, `${w}px`);
+  }
   await ep.screenshot({ path: "e2e-crossref.png", fullPage: true });
   await ph.close();
 } catch (e) {

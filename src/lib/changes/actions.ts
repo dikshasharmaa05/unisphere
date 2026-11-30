@@ -2,7 +2,7 @@
 
 import { after } from "next/server";
 import { notifyChangeRequestCreated, notifyChangeRequestDecided } from "@/lib/email/notify";
-import { revalidatePath } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
 import { z } from "zod";
 import { getViewer, hasAnyRole, ROLE_GROUPS } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
@@ -20,6 +20,7 @@ async function slugOf(articleId: string) {
   return data?.slug ?? null;
 }
 function refreshArticle(slug: string | null) {
+  updateTag("home");
   if (slug) revalidatePath(`/articles/${slug}`);
   revalidatePath("/admin", "layout");
   revalidatePath("/dashboard");
