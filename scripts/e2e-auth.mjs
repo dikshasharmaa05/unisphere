@@ -79,7 +79,7 @@ try {
   await page.goto(`${BASE}/auth/confirm?token_hash=${encodeURIComponent(hash)}&type=signup&next=/account`);
   await page.waitForURL(/\/account$/, { timeout: 15000 });
   check("verification link signs in and lands on /account", page.url().endsWith("/account"));
-  check("account page shows profile from sign-up", (await page.getByLabel("Full name").inputValue()) === "E2E Tester" && (await page.getByLabel("Affiliation").inputValue()) === "Test University");
+  check("account page shows profile from sign-up", (await page.getByLabel("Full name").inputValue()) === "E2E Tester" && (await page.getByLabel("Affiliation", { exact: true }).inputValue()) === "Test University");
   check("ORCID shown on account page", await page.getByRole("link", { name: /ORCID iD 0000-0002-1825-0097/ }).isVisible());
 
   // reused link fails gracefully
