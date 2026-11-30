@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { AdminSidebar } from "@/components/admin/AdminSidebar";
 import { requireRole, ROLE_GROUPS } from "@/lib/auth/session";
+import { getModerationCounts } from "@/lib/comments/queries";
 import { createClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: { default: "Editorial desk", template: "%s · Editorial desk" }, robots: { index: false } };
@@ -8,10 +9,10 @@ export const metadata: Metadata = { title: { default: "Editorial desk", template
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   const viewer = await requireRole(ROLE_GROUPS.admin, "/admin");
   const supabase = await createClient();
-  const [{ count: open }, { count: changes }, { count: comments }] = await Promise.all([
+  const [{ count: open }, { count: changes }, mod] = await Promise.all([
     supabase.from("submissions").select("id", { count: "exact", head: true }).in("status", ["submitted", "editorial_check", "in_review", "accepted"]),
     supabase.from("change_requests").select("id", { count: "exact", head: true }).eq("status", "pending"),
-    supabase.from("comments").select("id", { count: "exact", head: true }).eq("status", "pending"),
+    getModerationCounts(),
   ]);
   return (
     <div className="min-h-dvh bg-bg">
@@ -20,7 +21,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
       </a>
       <div className="mx-auto flex max-w-[1600px] flex-col gap-5 p-3 sm:p-5 lg:flex-row lg:items-start">
         <AdminSidebar
-          counts={{ submissions: open ?? 0, changes: changes ?? 0, comments: comments ?? 0 }}
+          counts={{ submissions: open ?? 0, changes: changes ?? 0, comments: mod.pending + mod.reported }}
           name={viewer.profile?.full_name || viewer.user.email || "Editor"}
           isAdmin={viewer.roles.includes("admin")}
         />

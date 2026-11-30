@@ -237,6 +237,42 @@ export type Database = {
           },
         ]
       }
+      comment_reports: {
+        Row: {
+          comment_id: string
+          created_at: string
+          reason: string | null
+          reporter_id: string
+        }
+        Insert: {
+          comment_id: string
+          created_at?: string
+          reason?: string | null
+          reporter_id?: string
+        }
+        Update: {
+          comment_id?: string
+          created_at?: string
+          reason?: string | null
+          reporter_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "comment_reports_comment_id_fkey"
+            columns: ["comment_id"]
+            isOneToOne: false
+            referencedRelation: "comments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "comment_reports_reporter_id_fkey"
+            columns: ["reporter_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       comments: {
         Row: {
           article_id: string
@@ -1060,13 +1096,16 @@ export type Database = {
       get_article_comments: {
         Args: { p_article: string }
         Returns: {
+          author_affiliation: string
           author_name: string
+          author_role: string
           body: string
           created_at: string
           id: string
-          is_article_author: boolean
           is_mine: boolean
+          moderation_note: string
           parent_id: string
+          reported_by_me: boolean
           status: Database["public"]["Enums"]["comment_status"]
         }[]
       }
@@ -1093,6 +1132,38 @@ export type Database = {
       moderate_comment: {
         Args: { p_approve: boolean; p_comment: string; p_note?: string }
         Returns: undefined
+      }
+      moderation_counts: {
+        Args: never
+        Returns: {
+          pending: number
+          reported: number
+        }[]
+      }
+      moderation_queue: {
+        Args: { p_filter?: string; p_limit?: number; p_offset?: number }
+        Returns: {
+          article_id: string
+          article_slug: string
+          article_title: string
+          author_affiliation: string
+          author_email: string
+          author_id: string
+          author_name: string
+          body: string
+          created_at: string
+          id: string
+          moderated_at: string
+          moderation_note: string
+          moderator_name: string
+          paper_no: number
+          parent_body: string
+          parent_id: string
+          report_count: number
+          report_reasons: string[]
+          status: Database["public"]["Enums"]["comment_status"]
+          total_count: number
+        }[]
       }
       my_review_assignments: {
         Args: never

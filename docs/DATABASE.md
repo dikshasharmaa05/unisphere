@@ -36,6 +36,7 @@ published versions stay readable as history.
 | `editorial_decisions` | accept / revise / decline + note | editors, submitting author | via `record_decision()` |
 | `articles` | published record: slug, paper no., received/accepted dates, DOI, issue, pages, licence, PDF, counters, search | everyone | editors (DOI, issue, pages, licence, PDF, featured); creation via `publish_submission()` |
 | `comments` | moderated discussion | approved: everyone; own pending: author; all: editors | signed-in users post as *pending*; moderation via `moderate_comment()` |
+| `comment_reports` | readers flag approved comments (one per person, optional reason) | reporter, editors | signed-in users (not on own comments); cleared by `moderate_comment` |
 | `likes` | one per user per article | own only (totals in `articles.like_count`) | own |
 | `change_requests` | correction / withdrawal requests | requester, editors | article authors request; editors decide via functions |
 | `audit_log` | who did what, when | editors | functions only |
@@ -61,8 +62,10 @@ published versions stay readable as history.
 | `author_reviews(submission_id)` | submitting author | "Reviewer 1/2…" + comments to author, only after a decision |
 | `set_version_body(version_id, body_html, references?)` | editor | typeset full text of an **accepted, unpublished** version (published → use a correction) |
 | `publish_submission(submission_id, issue_id?, doi?)` | editor | creates the article (paper no., slug, received/accepted dates), makes the version public, indexes search |
-| `moderate_comment(comment_id, approve, note?)` | editor | approve / reject |
-| `get_article_comments(article_id)` | anyone | approved comments (+ caller's own pending) with display names |
+| `moderate_comment(comment_id, approve, note?)` | editor | approve / reject (also removes a published comment); clears its reports |
+| `get_article_comments(article_id)` | anyone | approved comments + the caller's own pending/rejected (with the editor's note); display name, affiliation, role badge (`author`/`editor`/`reader`), `reported_by_me` |
+| `moderation_queue(filter, limit?, offset?)` | editor | `pending` / `reported` / `approved` / `rejected` comments with author email, article, parent, report count + reasons |
+| `moderation_counts()` | editor | waiting + reported counts |
 | `decide_change_request(request_id, approve, note?)` | editor | withdrawal approved → article withdrawn |
 | `start_correction(request_id)` / `publish_correction(request_id)` | editor | open copy of the public version → edit → publish as new public version |
 | `published_authors(version_id)` | anyone | public author list (no emails) |

@@ -7,15 +7,18 @@ import { Hero } from "@/components/landing/Hero";
 import { Indexing } from "@/components/landing/Indexing";
 import { JoinCta } from "@/components/landing/JoinCta";
 import { LatestResearch } from "@/components/landing/LatestResearch";
-import { getHomeData } from "@/lib/home/queries";
+import { getUser } from "@/lib/auth/session";
+import { getHomeData, getLikedIds } from "@/lib/home/queries";
 
 export default async function HomePage() {
-  const home = await getHomeData();
+  const [home, user] = await Promise.all([getHomeData(), getUser()]);
+  const liked = user && home.latest ? await getLikedIds(home.latest.flatMap((p) => (p.articleId ? [p.articleId] : []))) : new Set<string>();
+  const latest = home.latest?.map((p) => ({ ...p, liked: !!p.articleId && liked.has(p.articleId) }));
   return (
     <>
       <Hero featured={home.featured ?? undefined} />
       <DisciplineTicker />
-      <LatestResearch papers={home.latest ?? undefined} />
+      <LatestResearch papers={latest} signedIn={!!user} />
       <Disciplines />
       <AdSlot placement="landing-mid" className="container-page pt-16" />
       <ArchivePreview issues={home.issues ?? undefined} />

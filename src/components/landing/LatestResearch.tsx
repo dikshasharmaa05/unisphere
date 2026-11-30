@@ -10,7 +10,7 @@ import { TiltCard } from "@/components/motion/TiltCard";
 import { Eyebrow, SectionTitle } from "./SectionHeading";
 import { PaperCardActions } from "./PaperCardActions";
 
-export function LatestResearch({ papers = latestPapers }: { papers?: PaperPreview[] }) {
+export function LatestResearch({ papers = latestPapers, signedIn = false }: { papers?: PaperPreview[]; signedIn?: boolean }) {
   return (
     <section aria-labelledby="latest-title" className="container-page pt-20 sm:pt-[100px]">
       <div className="flex flex-wrap items-end justify-between gap-5">
@@ -47,7 +47,7 @@ export function LatestResearch({ papers = latestPapers }: { papers?: PaperPrevie
                   <Icon name="lock" size={14} />
                   Full text for members
                 </span>
-                <PaperCardActions href={p.href} title={p.title} />
+                <PaperCardActions href={p.href} title={p.title} articleId={p.articleId} liked={p.liked} signedIn={signedIn} />
               </div>
             </Card>
           </TiltCard>

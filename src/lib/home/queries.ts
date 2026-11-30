@@ -1,7 +1,7 @@
 import "server-only";
 import type { Tone } from "@/components/ui/Card";
 import type { FeaturedPreview, IssuePreview, PaperPreview } from "@/lib/placeholder-data";
-import { createPublicClient } from "@/lib/supabase/server";
+import { createClient, createPublicClient } from "@/lib/supabase/server";
 
 const COVERS: Tone[] = ["seafoam", "lime", "aqua"];
 const monthYear = (d: string) => new Date(d).toLocaleDateString("en-GB", { month: "long", year: "numeric", timeZone: "UTC" });
@@ -45,6 +45,7 @@ export async function getHomeData(): Promise<{ latest: PaperPreview[] | null; fe
     const latest: PaperPreview[] | null = live.length
       ? live.map((r) => ({
           href: `/articles/${r.slug}`,
+          articleId: r.article_id,
           field: r.discipline_name ?? "Research",
           tone: toneOf.get(r.discipline_slug ?? "") ?? "seafoam",
           meta: r.volume && r.issue ? `Vol. ${r.volume} · No. ${r.issue}` : `Paper ${r.paper_no}`,
@@ -74,4 +75,12 @@ export async function getHomeData(): Promise<{ latest: PaperPreview[] | null; fe
   } catch {
     return { latest: null, featured: null, issues: null };
   }
+}
+
+/** Which of these papers the signed-in reader has liked (RLS: own likes only). */
+export async function getLikedIds(ids: string[]): Promise<Set<string>> {
+  if (!ids.length) return new Set();
+  const supabase = await createClient();
+  const { data } = await supabase.from("likes").select("article_id").in("article_id", ids);
+  return new Set((data ?? []).map((l) => l.article_id));
 }

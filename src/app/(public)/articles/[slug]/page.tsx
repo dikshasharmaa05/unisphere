@@ -8,6 +8,8 @@ import { LikeButton, PdfButton, ShareButton } from "@/components/article/Article
 import { CitePanel } from "@/components/article/CitePanel";
 import { Media } from "@/components/article/Media";
 import { Toc } from "@/components/article/Toc";
+import { Discussion } from "@/components/article/Discussion";
+import { getDiscussion } from "@/lib/comments/queries";
 import { Icon } from "@/components/ui/Icon";
 import { Pill } from "@/components/ui/Pill";
 import { journal } from "@/config/journal";
@@ -93,12 +95,16 @@ export default async function ArticlePage({ params }: Props) {
   if (!a) notFound();
   const user = await getUser();
   const crawler = !user && (await isVerifiedCrawler(await headers()));
-  const [text, liked] = await Promise.all([user ? getFullText(a.version_id, "member") : crawler ? getFullText(a.version_id, "crawler") : Promise.resolve(null), hasLiked(a.id, user?.id)]);
+  const [text, liked, threads] = await Promise.all([
+    user ? getFullText(a.version_id, "member") : crawler ? getFullText(a.version_id, "crawler") : Promise.resolve(null),
+    hasLiked(a.id, user?.id),
+    getDiscussion(a.id),
+  ]);
 
   const cite = citationData(a);
   const formats = { apa: apa(cite), mla: mla(cite), bibtex: bibtex(cite) };
   const url = `${siteUrl()}/articles/${a.slug}`;
-  const toc = [{ id: "abstract", text: "Abstract", level: 2 }, ...(text?.toc ?? []), ...(text?.references ? [{ id: "references", text: "References", level: 2 }] : [])];
+  const toc = [{ id: "abstract", text: "Abstract", level: 2 }, ...(text?.toc ?? []), ...(text?.references ? [{ id: "references", text: "References", level: 2 }] : []), { id: "discussion", text: "Discussion", level: 2 }];
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "ScholarlyArticle",
@@ -266,6 +272,8 @@ export default async function ArticlePage({ params }: Props) {
               </ol>
             </section>
           )}
+
+          <Discussion articleId={a.id} slug={a.slug} threads={threads} signedIn={!!user} closed={!!a.withdrawn_at} />
         </div>
 
         {/* Sidebar */}

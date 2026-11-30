@@ -21,6 +21,9 @@ export const disciplines: Discipline[] = [
 export type PaperPreview = {
   /** Where the card links. Sample cards (shown until papers are published) link to the archive. */
   href: string;
+  /** Real papers only. */
+  articleId?: string;
+  liked?: boolean;
   field: string;
   tone: Tone;
   meta: string;
