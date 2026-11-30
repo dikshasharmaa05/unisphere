@@ -363,3 +363,22 @@ select case when count(*) = 0 then 'PASS discarded draft deleted' else 'FAIL dra
 select case when status = 'rejected' and decision_note like 'Already fixed%' then 'PASS discard marks request rejected with note' else 'FAIL discard' end from public.change_requests where id = :'cr3';
 select case when v.version = 2 then 'PASS public version unchanged after discard' else 'FAIL' end from public.articles a join public.submission_versions v on v.id = a.version_id where a.id = :'art2';
 reset role;
+
+\echo '── 17. Phase 10: email outbox'
+reset role;
+insert into public.email_outbox (to_email, to_user, template, subject, body_html, body_text, dedupe_key, status)
+values ('xia@uni.edu', :X, 'comment.approved', 'Your comment is live', '<p>x</p>', 'x', 'test:1', 'logged');
+\echo 'expect error: duplicate notifications are refused by the dedupe key'
+insert into public.email_outbox (to_email, template, subject, body_html, body_text, dedupe_key) values ('xia@uni.edu', 't', 's', 'h', 't', 'test:1');
+:as_reader
+select case when count(*) = 0 then 'PASS readers cannot read the email log' else 'FAIL' end from public.email_outbox;
+\echo 'expect error: users cannot write to the email log'
+insert into public.email_outbox (to_email, template, subject, body_html, body_text) values ('a@b.c', 't', 's', 'h', 't');
+update public.profiles set notify_comments = false where id = :X;
+select case when notify_comments = false then 'PASS user can opt out of comment emails' else 'FAIL' end from public.profiles where id = :X;
+:as_editor
+select case when count(*) = 1 then 'PASS editors read the email log' else 'FAIL' end from public.email_outbox;
+:as_anon
+\echo 'expect error: visitors cannot read the email log'
+select count(*) from public.email_outbox;
+reset role;

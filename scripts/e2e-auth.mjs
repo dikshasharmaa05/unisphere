@@ -159,6 +159,8 @@ try {
   await page.getByRole("button", { name: /Account menu/ }).click();
   await page.getByRole("button", { name: "Sign out" }).click();
   await page.waitForURL(`${BASE}/`, { timeout: 15000 });
+  // Already on "/", so wait for the signed-out header rather than the URL.
+  await page.getByRole("button", { name: /Account menu/ }).waitFor({ state: "detached", timeout: 15000 });
   await page.goto(`${BASE}/admin`);
   check("signed out /admin → sign-in with next", /\/sign-in\?next=%2Fadmin/.test(page.url()), page.url());
   check("sign-in page explains why", await page.getByText("Please sign in to open the editorial desk.").isVisible());
@@ -188,6 +190,9 @@ try {
     const { count } = await admin.from("profiles").select("id", { count: "exact", head: true }).eq("id", userId);
     check("test user deleted (profile + roles cascade)", !error && count === 0, error?.message ?? "");
   }
+  // Notifications triggered by this run (recorded in email_outbox; the test server runs with EMAIL_DISABLED=true).
+  await new Promise((r) => setTimeout(r, 1500));
+  await admin.from("email_outbox").delete().gte("created_at", new Date(stamp - 5000).toISOString());
   await browser.close();
 }
 const failed = results.filter((r) => !r.ok).length;

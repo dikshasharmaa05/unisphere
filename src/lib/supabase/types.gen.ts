@@ -423,6 +423,65 @@ export type Database = {
           },
         ]
       }
+      email_outbox: {
+        Row: {
+          attempts: number
+          body_html: string
+          body_text: string
+          created_at: string
+          dedupe_key: string | null
+          error: string | null
+          id: string
+          provider_id: string | null
+          sent_at: string | null
+          status: string
+          subject: string
+          template: string
+          to_email: string
+          to_user: string | null
+        }
+        Insert: {
+          attempts?: number
+          body_html: string
+          body_text: string
+          created_at?: string
+          dedupe_key?: string | null
+          error?: string | null
+          id?: string
+          provider_id?: string | null
+          sent_at?: string | null
+          status?: string
+          subject: string
+          template: string
+          to_email: string
+          to_user?: string | null
+        }
+        Update: {
+          attempts?: number
+          body_html?: string
+          body_text?: string
+          created_at?: string
+          dedupe_key?: string | null
+          error?: string | null
+          id?: string
+          provider_id?: string | null
+          sent_at?: string | null
+          status?: string
+          subject?: string
+          template?: string
+          to_email?: string
+          to_user?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "email_outbox_to_user_fkey"
+            columns: ["to_user"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       issues: {
         Row: {
           cover_path: string | null
@@ -526,6 +585,8 @@ export type Database = {
           email: string | null
           full_name: string
           id: string
+          notify_comments: boolean
+          notify_editorial: boolean
           orcid: string | null
           updated_at: string
         }
@@ -536,6 +597,8 @@ export type Database = {
           email?: string | null
           full_name?: string
           id: string
+          notify_comments?: boolean
+          notify_editorial?: boolean
           orcid?: string | null
           updated_at?: string
         }
@@ -546,6 +609,8 @@ export type Database = {
           email?: string | null
           full_name?: string
           id?: string
+          notify_comments?: boolean
+          notify_editorial?: boolean
           orcid?: string | null
           updated_at?: string
         }

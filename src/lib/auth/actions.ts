@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { z } from "zod";
 import { redirect } from "next/navigation";
 import { siteUrl } from "@/lib/env";
 import { createClient } from "@/lib/supabase/server";
@@ -147,4 +148,19 @@ export async function signOutAction(): Promise<void> {
   await supabase.auth.signOut();
   revalidatePath("/", "layout");
   redirect("/");
+}
+
+const notifySchema = z.object({ comments: z.boolean(), editorial: z.boolean() });
+
+/** Opt in/out of non-essential emails (RLS: own row; column grants limit what can change). */
+export async function updateNotificationsAction(input: unknown): Promise<{ ok: boolean; message: string }> {
+  const user = await getUser();
+  if (!user) return { ok: false, message: "Sign in first." };
+  const p = notifySchema.safeParse(input);
+  if (!p.success) return { ok: false, message: "Invalid settings." };
+  const supabase = await createClient();
+  const { error } = await supabase.from("profiles").update({ notify_comments: p.data.comments, notify_editorial: p.data.editorial }).eq("id", user.id);
+  if (error) return { ok: false, message: "Couldn’t save your settings." };
+  revalidatePath("/account");
+  return { ok: true, message: "Notification settings saved." };
 }

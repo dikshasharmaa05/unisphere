@@ -1,5 +1,7 @@
 "use server";
 
+import { after } from "next/server";
+import { notifyDecision, notifyPublished, notifyReviewerAssigned } from "@/lib/email/notify";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getViewer, hasAnyRole, ROLE_GROUPS } from "@/lib/auth/session";
@@ -54,6 +56,7 @@ export async function assignReviewerAction(submissionId: string, reviewerId: str
   const due = new Date(Date.now() + Math.min(Math.max(dueDays, 1), 120) * 86400000).toISOString();
   const { error } = await supabase.rpc("assign_reviewer", { p_submission: uuid.parse(submissionId), p_reviewer: uuid.parse(reviewerId), p_due_at: due });
   if (error) return { ok: false, error: msg(error) };
+  after(() => notifyReviewerAssigned(submissionId, reviewerId));
   refresh(submissionId);
   return { ok: true, message: "Reviewer assigned." };
 }
@@ -81,6 +84,8 @@ export async function recordDecisionAction(input: unknown): Promise<Result> {
   const supabase = await createClient();
   const { error } = await supabase.rpc("record_decision", { p_submission: p.data.submissionId, p_decision: p.data.decision, p_note: p.data.note ?? undefined });
   if (error) return { ok: false, error: msg(error) };
+  const decided = p.data.submissionId;
+  after(() => notifyDecision(decided));
   refresh(p.data.submissionId);
   const label = { accept: "Accepted", revise: "Revision requested", decline: "Declined" }[p.data.decision];
   return { ok: true, message: `${label}.` };
@@ -109,6 +114,7 @@ export async function publishAction(input: unknown): Promise<Result & { slug?: s
     p_doi: p.data.doi || undefined,
   });
   if (error || !articleId) return { ok: false, error: msg(error) };
+  after(() => notifyPublished(articleId as string));
   if (p.data.featured) await supabase.from("articles").update({ featured: true }).eq("id", articleId);
   const { data: a } = await supabase.from("articles").select("slug").eq("id", articleId).single();
   refresh(p.data.submissionId);

@@ -1,5 +1,7 @@
 "use server";
 
+import { after } from "next/server";
+import { notifyChangeRequestCreated, notifyChangeRequestDecided } from "@/lib/email/notify";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getViewer, hasAnyRole, ROLE_GROUPS } from "@/lib/auth/session";
@@ -43,12 +45,17 @@ export async function requestChangeAction(input: unknown): Promise<Res> {
   const p = requestSchema.safeParse(input);
   if (!p.success) return { ok: false, error: p.error.issues[0]?.message ?? "Check the form." };
   const supabase = await createClient();
-  const { error } = await supabase.from("change_requests").insert({
-    article_id: p.data.articleId,
-    type: p.data.type,
-    reason: p.data.reason,
-    proposed_changes: p.data.type === "correction" ? p.data.proposed : null,
-  });
+  const { data: created, error } = await supabase
+    .from("change_requests")
+    .insert({
+      article_id: p.data.articleId,
+      type: p.data.type,
+      reason: p.data.reason,
+      proposed_changes: p.data.type === "correction" ? p.data.proposed : null,
+    })
+    .select("id")
+    .single();
+  if (created) after(() => notifyChangeRequestCreated(created.id));
   if (error) return fail(error, "Only the paper’s authors can request changes. Signed in with the account you submitted from?");
   refreshArticle(await slugOf(p.data.articleId));
   return { ok: true, message: "Request sent. The editors will review it — you’ll see their reply here and on your dashboard." };
@@ -78,6 +85,9 @@ export async function decideChangeRequestAction(input: unknown): Promise<Res & {
   if (!cr) return { ok: false, error: "Request not found." };
   const { error } = await supabase.rpc("decide_change_request", { p_request: p.data.requestId, p_approve: p.data.approve, p_note: p.data.note || undefined });
   if (error) return fail(error, "Couldn’t save the decision.");
+  const outcome = !p.data.approve ? "declined" : cr.type === "withdrawal" ? "withdrawn" : "approved";
+  const reqId = p.data.requestId;
+  after(() => notifyChangeRequestDecided(reqId, outcome));
   let draft: string | null = null;
   if (p.data.approve && cr.type === "correction") {
     const { data } = await supabase.rpc("start_correction", { p_request: p.data.requestId });
@@ -124,6 +134,7 @@ export async function publishCorrectionAction(requestId: string): Promise<Res> {
   const { data: cr } = await supabase.from("change_requests").select("article_id").eq("id", uuid.parse(requestId)).maybeSingle();
   const { data: oldPdf, error } = await supabase.rpc("publish_correction", { p_request: requestId });
   if (error) return fail(error, "Couldn’t publish the correction.");
+  after(() => notifyChangeRequestDecided(requestId, "corrected"));
   if (oldPdf) await supabase.storage.from("final-pdfs").remove([oldPdf as string]);
   refreshArticle(cr ? await slugOf(cr.article_id) : null);
   revalidatePath("/", "layout");
@@ -142,6 +153,8 @@ export async function discardCorrectionAction(input: unknown): Promise<Res> {
   const supabase = await createClient();
   const { error } = await supabase.rpc("discard_correction", { p_request: p.data.requestId, p_note: p.data.note || undefined });
   if (error) return fail(error, "Couldn’t discard the correction.");
+  const discarded = p.data.requestId;
+  after(() => notifyChangeRequestDecided(discarded, "declined"));
   revalidatePath("/admin", "layout");
   revalidatePath("/dashboard");
   return { ok: true, message: "Correction discarded. The public version is unchanged." };
