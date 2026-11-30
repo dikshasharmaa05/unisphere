@@ -20,6 +20,9 @@ import { getUser } from "@/lib/auth/session";
 import { apa, bibtex, mla, type CitationData } from "@/lib/citations";
 import { isVerifiedCrawler } from "@/lib/crawler/verify";
 import { siteUrl } from "@/lib/env";
+import { getPublicAuthor } from "@/lib/authors/queries";
+import { getRelated } from "@/lib/articles/related";
+import { breadcrumbLd, ldJson, metaDescription } from "@/lib/seo/jsonld";
 import { articleTypeLabel } from "@/lib/submissions/labels";
 import { cn } from "@/lib/cn";
 
@@ -80,7 +83,7 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
   const orcids = a.authors.map((x) => x.orcid).filter((x): x is string => !!x);
   if (orcids.length) other.citation_author_orcid = orcids.map((o) => `https://orcid.org/${o}`);
 
-  const description = a.abstract.length > 300 ? `${a.abstract.slice(0, 297)}…` : a.abstract;
+  const description = metaDescription(a.abstract);
   return {
     title: a.title,
     description,
@@ -109,6 +112,10 @@ export default async function ArticlePage({ params, searchParams }: Props) {
     hasLiked(a.id, user?.id),
     getDiscussion(a.id),
   ]);
+  const [related, bios] = await Promise.all([
+    cur.discipline ? getRelated(cur.discipline.slug, cur.id) : Promise.resolve([]),
+    Promise.all(cur.authors.filter((x) => x.author_handle).map((x) => getPublicAuthor(x.author_handle!))).then((r) => r.filter((x): x is NonNullable<typeof x> => !!x?.bio)),
+  ]);
   const [isAuthor, myRequest] = user && !cur.withdrawn_at ? await Promise.all([isAuthorOf(cur.id, user.id), getMyRequestForArticle(cur.id)]) : [false, null];
 
   const cite = citationData(cur);
@@ -129,6 +136,7 @@ export default async function ArticlePage({ params, searchParams }: Props) {
       name: x.full_name,
       ...(x.affiliation ? { affiliation: { "@type": "Organization", name: x.affiliation } } : {}),
       ...(x.orcid ? { sameAs: `https://orcid.org/${x.orcid}` } : {}),
+      ...(x.author_handle ? { url: `${siteUrl()}/authors/${x.author_handle}` } : {}),
     })),
     keywords: cur.keywords.join(", "),
     license: cur.licence,
@@ -144,7 +152,7 @@ export default async function ArticlePage({ params, searchParams }: Props) {
 
   return (
     <article className="container-page pt-2">
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: ldJson([jsonLd, breadcrumbLd([["Home", "/"], ["Archive", "/archive"], ...(cur.discipline ? ([[cur.discipline.name, `/archive?discipline=${cur.discipline.slug}`]] as [string, string][]) : []), [cur.title, `/articles/${cur.slug}`]])]) }} />
       <nav aria-label="Breadcrumb" className="text-xs text-muted">
         <ol className="flex flex-wrap gap-1.5">
           <li>
@@ -213,7 +221,13 @@ export default async function ArticlePage({ params, searchParams }: Props) {
                   </span>
                   <span className="min-w-0">
                     <span className="block text-sm font-bold">
-                      {au.full_name}
+                      {au.author_handle ? (
+                        <Link href={`/authors/${au.author_handle}`} className="hover:text-teal-deep hover:underline">
+                          {au.full_name}
+                        </Link>
+                      ) : (
+                        au.full_name
+                      )}
                       {au.is_corresponding && <span className="sr-only"> (corresponding author)</span>}
                     </span>
                     {au.affiliation && <span className="block text-xs text-muted">{au.affiliation}</span>}
@@ -314,6 +328,40 @@ export default async function ArticlePage({ params, searchParams }: Props) {
                   );
                 })}
               </ol>
+            </section>
+          )}
+
+          {bios.length > 0 && (
+            <section aria-labelledby="about-authors" className="rounded-[28px] bg-surface p-6">
+              <h2 id="about-authors" className="text-lg font-extrabold">About the authors</h2>
+              <ul className="mt-3 flex flex-col gap-3">
+                {bios.map((b) => (
+                  <li key={b.handle} className="rounded-[18px] bg-bg p-4">
+                    <Link href={`/authors/${b.handle}`} className="font-bold hover:underline">{b.full_name}</Link>
+                    {b.affiliation && <span className="text-sm text-muted"> · {b.affiliation}</span>}
+                    <p className="mt-1.5 font-serif text-[15px] leading-relaxed text-ink-soft">{b.bio}</p>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
+          {related.length > 0 && cur.discipline && (
+            <section aria-labelledby="related" className="rounded-[28px] bg-surface p-6">
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <h2 id="related" className="text-lg font-extrabold">More in {cur.discipline.name}</h2>
+                <Link href={`/archive?discipline=${cur.discipline.slug}`} className="text-sm font-bold text-teal-deep underline underline-offset-2">See all</Link>
+              </div>
+              <ul className="mt-3 flex flex-col gap-2">
+                {related.map((r) => (
+                  <li key={r.slug}>
+                    <Link href={`/articles/${r.slug}`} className="flex flex-col gap-0.5 rounded-[18px] bg-bg px-4 py-3 transition-colors hover:bg-line">
+                      <span className="font-mono text-[11px] text-muted">Paper {r.paper_no}{r.authors ? ` · ${r.authors.split(", ").slice(0, 3).join(", ")}${r.authors.split(", ").length > 3 ? " et al." : ""}` : ""}</span>
+                      <span className="font-bold leading-snug">{r.title}</span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
             </section>
           )}
 

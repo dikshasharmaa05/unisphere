@@ -5,7 +5,6 @@ import { ButtonLink } from "@/components/ui/Button";
 import { Icon, type IconName } from "@/components/ui/Icon";
 import { HeroMotion } from "@/components/motion/HeroMotion";
 import { Magnetic } from "@/components/motion/Magnetic";
-import { SplitReveal } from "@/components/motion/SplitReveal";
 import { TiltCard } from "@/components/motion/TiltCard";
 import { cn } from "@/lib/cn";
 import { AnimatedGlobe } from "./AnimatedGlobe";
@@ -47,31 +46,26 @@ export function Hero({ featured: featuredPaper = sampleFeatured }: { featured?: 
 
         <div className="flex flex-wrap items-center gap-6 xl:pl-[72px]">
           <div data-hero-copy="" className="relative z-[2] min-w-0 flex-[1_1_440px]">
-            <p data-hero-item="" className="eyebrow flex items-center gap-2.5 text-muted">
+            <p data-hero-item="" style={{ "--d": "0s" } as React.CSSProperties} className="eyebrow flex items-center gap-2.5 text-muted">
               <span className="relative flex size-2" aria-hidden="true">
                 <span className="absolute inset-0 animate-ping rounded-full bg-teal opacity-60 motion-reduce:hidden" />
                 <span className="relative size-2 rounded-full bg-teal" />
               </span>
               Peer-reviewed · Multidisciplinary · Global
             </p>
-            <SplitReveal
-              as="h1"
-              id="hero-title"
-              by="chars"
-              trigger="load"
-              delay={0.15}
-              stagger={0.022}
-              duration={1.3}
-              className="mt-[22px] text-[clamp(44px,6.2vw,86px)] font-extrabold leading-[0.98] tracking-[-0.045em]"
-            >
-              Research that
-              <br />
-              unites the world.
-            </SplitReveal>
-            <p data-hero-item="" className="mt-[26px] max-w-[470px] text-lg leading-relaxed text-muted">
+            {/* CSS-only line reveal: text is in the HTML and paints at once (fast LCP), no JS needed. */}
+            <h1 id="hero-title" className="mt-[22px] text-[clamp(44px,6.2vw,86px)] font-extrabold leading-[0.98] tracking-[-0.045em]">
+              <span className="hero-line">
+                <span style={{ "--d": "0.05s" } as React.CSSProperties}>Research that </span>
+              </span>
+              <span className="hero-line">
+                <span style={{ "--d": "0.16s" } as React.CSSProperties}>unites the world.</span>
+              </span>
+            </h1>
+            <p data-hero-item="" style={{ "--d": "0.32s" } as React.CSSProperties} className="mt-[26px] max-w-[470px] text-lg leading-relaxed text-muted">
               {journal.description}
             </p>
-            <div data-hero-item="" className="mt-9 flex flex-wrap gap-3">
+            <div data-hero-item="" style={{ "--d": "0.42s" } as React.CSSProperties} className="mt-9 flex flex-wrap gap-3">
               <Magnetic>
                 <ButtonLink href="/archive?issue=current" variant="signature" size="lg">
                   Read the latest issue
@@ -84,7 +78,7 @@ export function Hero({ featured: featuredPaper = sampleFeatured }: { featured?: 
               </Magnetic>
             </div>
 
-            <dl data-hero-item="" className="mt-14 flex flex-col gap-[18px] border-l border-[#D5DBD6] pl-5">
+            <dl data-hero-item="" style={{ "--d": "0.52s" } as React.CSSProperties} className="mt-14 flex flex-col gap-[18px] border-l border-[#D5DBD6] pl-5">
               <div>
                 <dt className="font-mono text-xs text-muted">Current issue</dt>
                 <dd className="mt-1 text-[15px] font-bold">
@@ -141,9 +135,9 @@ export function Hero({ featured: featuredPaper = sampleFeatured }: { featured?: 
         <div className="mt-6 grid grid-cols-[repeat(auto-fit,minmax(min(260px,100%),1fr))] gap-4 rounded-[32px] bg-white/60 p-3 backdrop-blur-[16px] sm:p-4 xl:ml-[72px]">
           <div data-hero-card="">
             <TiltCard cursor="Read" className="rounded-3xl">
-              <Link href={featuredPaper.href} className="group flex h-full flex-col gap-3 rounded-3xl bg-surface p-[22px]">
+              <Link href={featuredPaper.href} data-nosnippet={featuredPaper.href === "/archive" ? "" : undefined} className="group flex h-full flex-col gap-3 rounded-3xl bg-surface p-[22px]">
                 <span className="flex items-center justify-between">
-                  <span className="font-mono text-xs text-muted">Latest · Paper No. {featuredPaper.paperNo}</span>
+                  <span className="font-mono text-xs text-muted">{featuredPaper.href === "/archive" ? "Example" : "Latest"} · Paper No. {featuredPaper.paperNo}</span>
                   <span className="inline-flex size-[34px] items-center justify-center rounded-full bg-lime transition-transform duration-500 group-hover:rotate-45">
                     <Icon name="arrowUpRight" size={14} strokeWidth={2.2} />
                   </span>

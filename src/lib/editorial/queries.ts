@@ -150,12 +150,12 @@ export async function getSubmissionDetail(id: string): Promise<SubmissionDetail 
   };
 }
 
-export type Person = { id: string; full_name: string; email: string | null; affiliation: string | null; roles: AppRole[]; created_at: string };
+export type Person = { id: string; full_name: string; email: string | null; affiliation: string | null; roles: AppRole[]; created_at: string; board_title: string | null; board_rank: number };
 
 export async function getPeople(): Promise<Person[]> {
   const supabase = await createClient();
   const [{ data: profiles }, { data: roles }] = await Promise.all([
-    supabase.from("profiles").select("id, full_name, email, affiliation, created_at").order("created_at", { ascending: false }).limit(1000),
+    supabase.from("profiles").select("id, full_name, email, affiliation, created_at, board_title, board_rank").order("created_at", { ascending: false }).limit(1000),
     supabase.from("user_roles").select("user_id, role"),
   ]);
   const byUser = new Map<string, AppRole[]>();

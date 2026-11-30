@@ -15,6 +15,11 @@ export const metadata: Metadata = {
   applicationName: journal.name,
   openGraph: { type: "website", siteName: journal.name, title: journal.tagline, description: journal.description },
   twitter: { card: "summary_large_image", title: journal.tagline, description: journal.description },
+  // Search Console / Bing Webmaster ownership checks (set the codes in Vercel env; see docs/SEO.md).
+  verification: {
+    ...(process.env.GOOGLE_SITE_VERIFICATION ? { google: process.env.GOOGLE_SITE_VERIFICATION } : {}),
+    ...(process.env.BING_SITE_VERIFICATION ? { other: { "msvalidate.01": process.env.BING_SITE_VERIFICATION } } : {}),
+  },
 };
 
 export const viewport: Viewport = { themeColor: "#F3F5F2", width: "device-width", initialScale: 1 };

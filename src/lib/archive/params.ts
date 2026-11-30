@@ -88,3 +88,15 @@ export function pageList(current: number, total: number): (number | "…")[] {
 }
 
 export const isFiltered = (q: ArchiveQuery) => !!(q.q || q.discipline || q.volume || q.types.length || q.inc.length);
+
+/**
+ * Indexable landing views: one discipline, or one issue — nothing else filtered, first page,
+ * default sort and layout. Everything else is a search permutation (noindex).
+ */
+export function landingOf(q: ArchiveQuery): { kind: "discipline"; slug: string } | { kind: "issue"; volume: number; issue: number } | null {
+  const plain = !q.q && !q.types.length && !q.inc.length && q.page === 1 && q.view === "list" && q.sort === "newest";
+  if (!plain) return null;
+  if (q.discipline && !q.volume) return { kind: "discipline", slug: q.discipline };
+  if (q.volume && q.issue && !q.discipline) return { kind: "issue", volume: q.volume, issue: q.issue };
+  return null;
+}

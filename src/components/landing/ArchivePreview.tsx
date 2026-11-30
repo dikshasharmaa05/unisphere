@@ -29,7 +29,7 @@ export function ArchivePreview({ issues = sampleIssues }: { issues?: IssuePrevie
       </div>
       <Reveal as="ul" stagger variant="slide" className="flex flex-[2_1_560px] flex-col gap-2.5">
         {issues.map((i) => (
-          <li key={i.short}>
+          <li key={i.short} data-nosnippet={i.count ? undefined : ""}>
             <Link
               href={i.href}
               className="group relative flex items-center gap-4 overflow-hidden rounded-[22px] bg-surface px-[22px] py-5 sm:gap-5"
@@ -45,7 +45,10 @@ export function ArchivePreview({ issues = sampleIssues }: { issues?: IssuePrevie
                 {i.short}
               </span>
               <span className="relative min-w-0 flex-1">
-                <span className="block text-lg font-bold">{i.label}</span>
+                <span className="block text-lg font-bold">
+                  {i.label}
+                  {!i.count && <span className="ml-2 rounded-full bg-bg px-2 py-0.5 align-middle text-[11px] font-semibold text-muted">Example</span>}
+                </span>
                 <span className="mt-1 block text-[13px] text-muted">{i.sub}</span>
                 <span className="mt-1 block font-mono text-xs text-muted sm:hidden">{i.count ?? "[n] articles"}</span>
               </span>

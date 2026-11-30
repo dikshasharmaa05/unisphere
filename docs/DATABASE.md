@@ -42,7 +42,7 @@ published versions stay readable as history.
 | `audit_log` | who did what, when | editors | functions only |
 | `crossref_batches` | deposit files generated (batch id, papers, who/when) | editors | editors |
 | `email_outbox` | every notification: recipient, template, rendered subject/body, status (`logged` / `queued` / `sent` / `failed` / `skipped`), dedupe key | editors | server only (service role) |
-| `profiles`, `user_roles`, `site_settings` | Phase 2 (+ `notify_comments`, `notify_editorial` opt-outs) | see Phase 2 | see Phase 2 |
+| `profiles`, `user_roles`, `site_settings` | Phase 2 (+ `notify_comments`, `notify_editorial` opt-outs; `handle`, `bio`, `public_profile`; admin-set `board_title`, `board_rank`) | see Phase 2 | see Phase 2 |
 
 **Author emails are never public.** Use `published_authors(version_id)` for public author lists.
 
@@ -72,7 +72,9 @@ published versions stay readable as history.
 | `start_correction(request_id)` / `publish_correction(request_id)` | editor | open copy of the public version → edit → publish as new public version (`publish_correction` clears the outdated final PDF and returns its path) |
 | `discard_correction(request_id, note?)` | editor | delete an unpublished correction draft; request → declined |
 | `change_request_queue(filter, limit?, offset?)` / `change_request_counts()` | editor | `pending` / `in_progress` / `completed` / `rejected` with requester, paper and draft version |
-| `published_authors(version_id)` | anyone | public author list (no emails) |
+| `published_authors(version_id)` | anyone | public author list (no emails) + `author_handle` for linked accounts with a public page |
+| `public_author(handle)` / `public_author_articles(handle)` / `public_author_handles()` | anyone | public author pages (people with a published paper or a board seat, unless they opted out) |
+| `editorial_board()` / `set_board_member(user, title, rank)` | anyone / admins | editorial board page |
 | `search_articles(q?, discipline?, issue?, types[]?, includes[]?, sort?, limit?, offset?)` | anyone | full-text search (title, DOI, keywords, authors, abstract) with prefix matching; filters; sort `relevance`/`newest`/`oldest`/`liked`/`discussed`; returns keywords, counters and total count. Issue details only for published issues |
 | `archive_issues()` | anyone | published volumes/issues with article counts (archive sidebar) |
 

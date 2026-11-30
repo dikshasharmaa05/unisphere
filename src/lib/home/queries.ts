@@ -1,4 +1,5 @@
 import "server-only";
+import { unstable_cache } from "next/cache";
 import type { Tone } from "@/components/ui/Card";
 import type { FeaturedPreview, IssuePreview, PaperPreview } from "@/lib/placeholder-data";
 import { createClient, createPublicClient } from "@/lib/supabase/server";
@@ -24,7 +25,7 @@ const clip = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1).trim
  * Real homepage content. Each part is null when there is nothing published yet,
  * so the landing page keeps its sample cards (which link to the archive) until then.
  */
-export async function getHomeData(): Promise<{ latest: PaperPreview[] | null; featured: FeaturedPreview | null; issues: IssuePreview[] | null }> {
+async function loadHomeData(): Promise<{ latest: PaperPreview[] | null; featured: FeaturedPreview | null; issues: IssuePreview[] | null }> {
   try {
     const supabase = createPublicClient();
     const [{ data: rows }, { data: feat }, { data: iss }, { data: tones }] = await Promise.all([
@@ -84,3 +85,9 @@ export async function getLikedIds(ids: string[]): Promise<Set<string>> {
   const { data } = await supabase.from("likes").select("article_id").in("article_id", ids);
   return new Set((data ?? []).map((l) => l.article_id));
 }
+
+/**
+ * Cached for 5 minutes and shared by all visitors (public data only). Editorial actions
+ * call updateTag("home") so publishing shows up immediately.
+ */
+export const getHomeData = unstable_cache(loadHomeData, ["home-data-v1"], { revalidate: 300, tags: ["home"] });

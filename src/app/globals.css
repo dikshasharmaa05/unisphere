@@ -122,8 +122,7 @@
 @media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
   /* Text waiting to be split by SplitReveal / hero items waiting for the intro timeline.
      Failsafe: reveal anyway after 2.5s if JS never runs the animation. */
-  [data-split]:not(.is-split),
-  [data-hero-item]:not(.is-ready) {
+  [data-split]:not(.is-split) {
     visibility: hidden;
     animation: motion-failsafe 0s 2.5s forwards;
   }
@@ -133,6 +132,15 @@
   .float-d { animation: float-y 7s ease-in-out -1s infinite; }
   .halo-breathe { animation: halo-breathe 8s ease-in-out infinite; }
 }
+/* Hero entrance — pure CSS so the LCP text paints immediately (no JS dependency). */
+.hero-line { display: block; overflow: hidden; padding-bottom: 0.08em; margin-bottom: -0.08em; }
+.hero-line > span { display: inline-block; }
+@media (prefers-reduced-motion: no-preference) {
+  .hero-line > span { animation: hero-line-in 1s cubic-bezier(0.2, 0.75, 0.2, 1) var(--d, 0s) both; }
+  [data-hero-item] { animation: hero-rise 0.9s cubic-bezier(0.2, 0.75, 0.2, 1) var(--d, 0s) both; }
+}
+@keyframes hero-line-in { from { transform: translateY(104%); } to { transform: translateY(0); } }
+@keyframes hero-rise { from { opacity: 0.001; transform: translateY(28px); } to { opacity: 1; transform: none; } }
 @keyframes motion-failsafe {
   to { visibility: visible; }
 }
@@ -182,3 +190,19 @@
 .article-body th, .article-body td { border: 1px solid var(--color-line); padding: 8px 10px; text-align: left; }
 .article-body th { background: var(--color-bg); color: var(--color-ink); }
 .article-body pre { background: var(--color-bg); padding: 12px 14px; border-radius: 14px; overflow-x: auto; font-size: 13px; }
+
+/* Long-form public pages (about, guidelines, policies) */
+.content-prose { font-family: var(--font-serif); font-size: 17px; line-height: 1.75; color: var(--color-ink-soft); }
+.content-prose > * + * { margin-top: 1rem; }
+.content-prose h2 { margin-top: 2.5rem; font-family: var(--font-sans); font-size: 1.375rem; font-weight: 800; letter-spacing: -0.02em; line-height: 1.25; color: var(--color-ink); scroll-margin-top: 1.5rem; }
+.content-prose h3 { margin-top: 1.75rem; font-family: var(--font-sans); font-size: 1.0625rem; font-weight: 800; color: var(--color-ink); scroll-margin-top: 1.5rem; }
+.content-prose ul, .content-prose ol { padding-left: 1.4rem; }
+.content-prose ul { list-style: disc; }
+.content-prose ol { list-style: decimal; }
+.content-prose li + li { margin-top: 0.4rem; }
+.content-prose a { font-family: var(--font-sans); font-weight: 600; color: var(--color-teal-deep); text-decoration: underline; text-underline-offset: 2px; }
+.content-prose strong { color: var(--color-ink); }
+.content-prose table { width: 100%; border-collapse: collapse; font-family: var(--font-sans); font-size: 14px; display: block; overflow-x: auto; }
+.content-prose th, .content-prose td { border-bottom: 1px solid var(--color-line); padding: 8px 10px; text-align: left; vertical-align: top; }
+.content-prose th { font-weight: 800; color: var(--color-ink); }
+.content-prose .note { border-radius: 18px; background: var(--color-bg); padding: 14px 18px; font-family: var(--font-sans); font-size: 14px; line-height: 1.6; }

@@ -619,37 +619,52 @@ export type Database = {
         Row: {
           affiliation: string | null
           affiliation_ror: string | null
+          bio: string | null
+          board_rank: number
+          board_title: string | null
           created_at: string
           email: string | null
           full_name: string
+          handle: string | null
           id: string
           notify_comments: boolean
           notify_editorial: boolean
           orcid: string | null
+          public_profile: boolean
           updated_at: string
         }
         Insert: {
           affiliation?: string | null
           affiliation_ror?: string | null
+          bio?: string | null
+          board_rank?: number
+          board_title?: string | null
           created_at?: string
           email?: string | null
           full_name?: string
+          handle?: string | null
           id: string
           notify_comments?: boolean
           notify_editorial?: boolean
           orcid?: string | null
+          public_profile?: boolean
           updated_at?: string
         }
         Update: {
           affiliation?: string | null
           affiliation_ror?: string | null
+          bio?: string | null
+          board_rank?: number
+          board_title?: string | null
           created_at?: string
           email?: string | null
           full_name?: string
+          handle?: string | null
           id?: string
           notify_comments?: boolean
           notify_editorial?: boolean
           orcid?: string | null
+          public_profile?: boolean
           updated_at?: string
         }
         Relationships: []
@@ -1232,6 +1247,17 @@ export type Database = {
         Args: { p_note?: string; p_request: string }
         Returns: undefined
       }
+      editorial_board: {
+        Args: never
+        Returns: {
+          affiliation: string
+          bio: string
+          board_title: string
+          full_name: string
+          handle: string
+          orcid: string
+        }[]
+      }
       ensure_author_role: { Args: { p_user: string }; Returns: undefined }
       get_article_comments: {
         Args: { p_article: string }
@@ -1250,6 +1276,7 @@ export type Database = {
         }[]
       }
       get_review_packet: { Args: { p_review: string }; Returns: Json }
+      has_public_page: { Args: { p_user: string }; Returns: boolean }
       has_role: {
         Args: { p_role: Database["public"]["Enums"]["app_role"] }
         Returns: boolean
@@ -1321,6 +1348,36 @@ export type Database = {
         }[]
       }
       path_uuid: { Args: { p_name: string; p_part: number }; Returns: string }
+      public_author: {
+        Args: { p_handle: string }
+        Returns: {
+          affiliation: string
+          affiliation_ror: string
+          bio: string
+          board_title: string
+          full_name: string
+          handle: string
+          orcid: string
+        }[]
+      }
+      public_author_articles: {
+        Args: { p_handle: string }
+        Returns: {
+          discipline: string
+          paper_no: number
+          published_at: string
+          slug: string
+          title: string
+          withdrawn: boolean
+        }[]
+      }
+      public_author_handles: {
+        Args: never
+        Returns: {
+          handle: string
+          updated_at: string
+        }[]
+      }
       publish_correction: { Args: { p_request: string }; Returns: string }
       publish_submission: {
         Args: { p_doi?: string; p_issue_id?: number; p_submission: string }
@@ -1331,6 +1388,7 @@ export type Database = {
         Returns: {
           affiliation: string
           affiliation_ror: string
+          author_handle: string
           full_name: string
           is_corresponding: boolean
           orcid: string
@@ -1384,6 +1442,10 @@ export type Database = {
           withdrawn: boolean
         }[]
       }
+      set_board_member: {
+        Args: { p_rank?: number; p_title: string; p_user: string }
+        Returns: undefined
+      }
       set_version_body: {
         Args: { p_body_html: string; p_references?: string; p_version: string }
         Returns: undefined
@@ -1393,6 +1455,7 @@ export type Database = {
         Returns: undefined
       }
       slugify: { Args: { p: string }; Returns: string }
+      slugify_name: { Args: { p: string }; Returns: string }
       start_correction: { Args: { p_request: string }; Returns: string }
       start_editorial_check: {
         Args: { p_submission: string }

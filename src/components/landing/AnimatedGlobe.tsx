@@ -247,6 +247,9 @@ export function AnimatedGlobe({
     let introBoost = interactive ? 4.5 : 0;
     let last = performance.now();
     let visible = true;
+    // Don't compete with page load/hydration: start spinning once the browser is idle
+    // (the first frame is already drawn, so the globe is visible meanwhile).
+    let allowed = false;
     const loop = (now: number) => {
       // rAF timestamps can precede `last` (set via performance.now()) — never step backwards.
       const dt = Math.max(0, Math.min(0.05, (now - last) / 1000));
@@ -266,7 +269,7 @@ export function AnimatedGlobe({
       raf = requestAnimationFrame(loop);
     };
     const start = () => {
-      if (!raf && visible && !document.hidden) {
+      if (allowed && !raf && visible && !document.hidden) {
         last = performance.now();
         raf = requestAnimationFrame(loop);
       }
@@ -284,6 +287,11 @@ export function AnimatedGlobe({
     io.observe(box);
     const onVis = () => (document.hidden ? stop() : start());
     document.addEventListener("visibilitychange", onVis);
+    const kick = () => {
+      allowed = true;
+      start();
+    };
+    const idle = typeof window.requestIdleCallback === "function" ? window.requestIdleCallback(kick, { timeout: 2500 }) : window.setTimeout(kick, 1200);
     const ro = new ResizeObserver(() => {
       resize();
       draw();
@@ -323,6 +331,8 @@ export function AnimatedGlobe({
       io.disconnect();
       ro.disconnect();
       document.removeEventListener("visibilitychange", onVis);
+      if (typeof window.cancelIdleCallback === "function") window.cancelIdleCallback(idle);
+      else window.clearTimeout(idle);
       el.removeEventListener("pointerdown", down);
       el.removeEventListener("pointermove", move);
       el.removeEventListener("pointerup", up);

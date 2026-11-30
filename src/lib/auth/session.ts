@@ -8,21 +8,32 @@ import type { AppRole, ProfileRow } from "@/lib/supabase/types";
 import { signInPath } from "./redirect";
 
 export type Viewer = {
-  user: User;
-  profile: Pick<ProfileRow, "full_name" | "affiliation" | "affiliation_ror" | "orcid" | "email" | "notify_comments" | "notify_editorial"> | null;
+  user: SessionUser;
+  profile: Pick<ProfileRow, "full_name" | "affiliation" | "affiliation_ror" | "orcid" | "email" | "notify_comments" | "notify_editorial" | "handle" | "bio" | "public_profile"> | null;
   roles: AppRole[];
 };
 
+/** The signed-in user (fields the app needs). */
+export type SessionUser = Pick<User, "id" | "email" | "app_metadata" | "user_metadata">;
+
 /**
- * The authenticated user, verified with Supabase Auth (not just decoded from the cookie).
- * Cached per request.
+ * The authenticated user. `getClaims()` verifies the session JWT's signature locally
+ * against the project's published ES256 keys (no network round-trip per request; falls
+ * back to asking Supabase Auth if the project used symmetric keys). Never trusts an
+ * unverified cookie. Cached per request.
  */
-export const getUser = cache(async (): Promise<User | null> => {
+export const getUser = cache(async (): Promise<SessionUser | null> => {
   if (!isSupabaseConfigured()) return null;
   const supabase = await createClient();
-  const { data, error } = await supabase.auth.getUser();
-  if (error || !data.user) return null;
-  return data.user;
+  const { data, error } = await supabase.auth.getClaims();
+  const c = data?.claims;
+  if (error || !c?.sub) return null;
+  return {
+    id: c.sub,
+    email: typeof c.email === "string" ? c.email : undefined,
+    app_metadata: (c.app_metadata ?? {}) as User["app_metadata"],
+    user_metadata: (c.user_metadata ?? {}) as User["user_metadata"],
+  };
 });
 
 /** User + profile + roles (RLS limits the reads to the user's own rows). Cached per request. */
@@ -31,7 +42,7 @@ export const getViewer = cache(async (): Promise<Viewer | null> => {
   if (!user) return null;
   const supabase = await createClient();
   const [{ data: profile }, { data: roleRows }] = await Promise.all([
-    supabase.from("profiles").select("full_name, affiliation, affiliation_ror, orcid, email, notify_comments, notify_editorial").eq("id", user.id).maybeSingle(),
+    supabase.from("profiles").select("full_name, affiliation, affiliation_ror, orcid, email, notify_comments, notify_editorial, handle, bio, public_profile").eq("id", user.id).maybeSingle(),
     supabase.from("user_roles").select("role").eq("user_id", user.id),
   ]);
   const roles = (roleRows ?? []).map((r) => r.role);

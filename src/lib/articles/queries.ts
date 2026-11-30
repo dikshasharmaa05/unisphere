@@ -32,7 +32,7 @@ export type PublicArticle = {
   version: number;
   discipline: { name: string; slug: string } | null;
   issue: { number: number; label: string | null; volume: number } | null;
-  authors: { position: number; full_name: string; affiliation: string | null; affiliation_ror: string | null; orcid: string | null; is_corresponding: boolean }[];
+  authors: { position: number; full_name: string; affiliation: string | null; affiliation_ror: string | null; orcid: string | null; is_corresponding: boolean; author_handle: string | null }[];
   keywords: string[];
   history: { id: string; version: number; published_at: string | null; reason: string | null }[];
 };

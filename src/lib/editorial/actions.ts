@@ -2,7 +2,7 @@
 
 import { after } from "next/server";
 import { notifyDecision, notifyPublished, notifyReviewerAssigned } from "@/lib/email/notify";
-import { revalidatePath } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
 import { z } from "zod";
 import { getViewer, hasAnyRole, ROLE_GROUPS } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
@@ -34,6 +34,7 @@ async function requireAdmin() {
 }
 
 const refresh = (submissionId?: string) => {
+  updateTag("home"); // homepage data cache (latest papers, featured, issues)
   revalidatePath("/admin", "layout");
   if (submissionId) revalidatePath(`/dashboard/submissions/${submissionId}`);
 };
@@ -370,4 +371,19 @@ export async function setFinalPdfAction(articleId: string, path: string | null):
   refresh();
   if (old?.slug) revalidatePath(`/articles/${old.slug}`);
   return { ok: true, message: path ? "Final PDF attached." : "Final PDF removed — readers get the generated PDF." };
+}
+
+// ── Editorial board (public page) ───────────────────────────────────────────
+const boardSchema = z.object({ userId: uuid, title: z.string().trim().max(80), rank: z.coerce.number().int().min(1).max(999) });
+
+export async function setBoardMemberAction(input: unknown): Promise<Result> {
+  await requireAdmin();
+  const p = boardSchema.safeParse(input);
+  if (!p.success) return { ok: false, error: "Title up to 80 characters; order 1–999." };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("set_board_member", { p_user: p.data.userId, p_title: p.data.title, p_rank: p.data.rank });
+  if (error) return { ok: false, error: msg(error) };
+  revalidatePath("/admin/users");
+  revalidatePath("/about/editorial-board");
+  return { ok: true, message: p.data.title ? `On the editorial board as “${p.data.title}”.` : "Removed from the editorial board." };
 }
