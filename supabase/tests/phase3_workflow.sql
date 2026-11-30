@@ -262,3 +262,56 @@ select case when count(*) = 1 and min(issue) is null then 'PASS unpublished issu
 select case when count(*) = 0 then 'PASS cannot filter by unpublished issue' else 'FAIL' end from public.search_articles(null, null, :hidden_issue);
 select case when count(*) = 1 then 'PASS archive_issues skips unpublished issues' else 'FAIL' end from public.archive_issues();
 reset role;
+
+\echo '── 15. Phase 8: discussion & moderation'
+:as_reader
+insert into public.comments (article_id, body) values (:'art2', '  Great paper — how was the typesetting validated?  ');
+select id as c1 from public.comments where article_id = :'art2' and author_id = :X \gset
+select case when body = 'Great paper — how was the typesetting validated?' then 'PASS comment body trimmed' else 'FAIL trim' end from public.comments where id = :'c1';
+\echo 'expect error: cannot reply to a pending comment'
+insert into public.comments (article_id, parent_id, body) values (:'art2', :'c1', 'Self reply while pending');
+:as_editor
+select case when count(*) = 1 and min(author_email) = 'xia@uni.edu' and min(article_title) = 'Typesetting test article' then 'PASS editor queue shows pending with author + article' else 'FAIL queue' end from public.moderation_queue('pending');
+select case when pending = 1 and reported = 0 then 'PASS moderation counts' else 'FAIL counts ' || pending || '/' || reported end from public.moderation_counts();
+select public.moderate_comment(:'c1', true);
+:as_alice
+insert into public.comments (article_id, parent_id, body) values (:'art2', :'c1', 'Thanks! We compared against the PDF proofs.');
+select id as r1 from public.comments where parent_id = :'c1' \gset
+\echo 'expect error: reply must be on the same article'
+insert into public.comments (article_id, parent_id, body) values (:'art', :'c1', 'Wrong article reply');
+:as_editor
+select public.moderate_comment(:'r1', true);
+:as_alice
+\echo 'expect error: replies are one level deep'
+insert into public.comments (article_id, parent_id, body) values (:'art2', :'r1', 'Nested reply');
+:as_anon
+select case when count(*) = 2 and bool_or(author_role = 'author' and parent_id is not null) and bool_or(author_role = 'reader') then 'PASS public thread with author badge on reply' else 'FAIL thread' end from public.get_article_comments(:'art2');
+\echo 'expect error: visitors cannot open the moderation queue'
+select count(*) from public.moderation_queue('pending');
+:as_reader
+\echo 'expect error: readers cannot open the moderation queue'
+select count(*) from public.moderation_queue('pending');
+\echo 'expect error: cannot report your own comment'
+insert into public.comment_reports (comment_id, reason) values (:'c1', 'mine');
+:as_alice
+insert into public.comment_reports (comment_id, reason) values (:'c1', 'Off-topic advertising');
+select case when bool_or(reported_by_me) then 'PASS reporter sees reported_by_me' else 'FAIL' end from public.get_article_comments(:'art2') where id = :'c1';
+\echo 'expect error: one report per person'
+insert into public.comment_reports (comment_id, reason) values (:'c1', 'again');
+:as_reader
+select case when count(*) = 0 then 'PASS reports are private to reporter + editors' else 'FAIL' end from public.comment_reports;
+:as_editor
+select case when count(*) = 1 and min(report_count) = 1 and min(report_reasons[1]) = 'Off-topic advertising' then 'PASS reported filter with reasons' else 'FAIL reported' end from public.moderation_queue('reported');
+select public.moderate_comment(:'c1', false, 'Removed after a report: promotional.');
+select case when count(*) = 0 then 'PASS reports cleared after decision' else 'FAIL' end from public.comment_reports;
+select case when count(*) = 1 then 'PASS rejected filter' else 'FAIL' end from public.moderation_queue('rejected');
+select case when comment_count = 1 then 'PASS counter drops when a comment is removed' else 'FAIL count ' || comment_count end from public.articles where id = :'art2';
+:as_reader
+select case when min(status::text) = 'rejected' and min(moderation_note) like 'Removed after a report%' then 'PASS author sees own rejected comment with note' else 'FAIL' end from public.get_article_comments(:'art2') where is_mine;
+:as_anon
+select case when count(*) filter (where moderation_note is not null) = 0 then 'PASS notes never public' else 'FAIL' end from public.get_article_comments(:'art2');
+:as_reader
+insert into public.comments (article_id, body) values (:'art2', 'Spam 1'), (:'art2', 'Spam 2'), (:'art2', 'Spam 3');
+\echo 'expect error: posting too quickly'
+insert into public.comments (article_id, body) values (:'art2', 'Spam 4'), (:'art2', 'Spam 5');
+reset role;

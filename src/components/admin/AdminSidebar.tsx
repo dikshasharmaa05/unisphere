@@ -34,7 +34,7 @@ export function AdminSidebar({ counts, name, isAdmin }: { counts: Record<"submis
           const on = active(it.href);
           const n = it.count ? counts[it.count] : 0;
           return (
-            <li key={it.href} className="shrink-0">
+            <li key={it.href} className="relative shrink-0">
               <Link
                 href={it.href}
                 aria-current={on ? "page" : undefined}

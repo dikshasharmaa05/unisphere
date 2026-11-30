@@ -1,17 +1,44 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useTransition } from "react";
 import { Icon } from "@/components/ui/Icon";
 import { IconButton, IconLink } from "@/components/ui/IconButton";
 import { Popover } from "@/components/ui/Popover";
 import { useAuthModal } from "@/components/auth/AuthModal";
+import { toggleLikeAction } from "@/lib/articles/actions";
+import { cn } from "@/lib/cn";
 
-/** Like (requires login → opens auth pop-up), Share (popover), Open. */
-export function PaperCardActions({ href, title }: { href: string; title: string }) {
+/**
+ * Like · Share · Open. Signed out → Like opens the sign-in pop-up. Signed in → likes the paper
+ * (real papers only; sample cards shown before anything is published have no like button).
+ */
+export function PaperCardActions({ href, title, articleId, liked: initialLiked = false, signedIn = false }: { href: string; title: string; articleId?: string; liked?: boolean; signedIn?: boolean }) {
   const { openAuth } = useAuthModal();
+  const [liked, setLiked] = useState(initialLiked);
+  const [pending, start] = useTransition();
+  const real = href.startsWith("/articles/");
   return (
     <div className="flex gap-1.5">
-      <IconButton icon="heart" label={`Like “${title}”`} tone="soft" onClick={() => openAuth("signin", href.startsWith("/articles/") ? href : undefined)} />
+      {!signedIn ? (
+        <IconButton icon="heart" label={`Like “${title}”`} tone="soft" onClick={() => openAuth("signin", real ? href : undefined)} />
+      ) : articleId ? (
+        <IconButton
+          icon="heart"
+          label={liked ? `Unlike “${title}”` : `Like “${title}”`}
+          aria-pressed={liked}
+          tone="soft"
+          disabled={pending}
+          className={cn(liked && "bg-pink text-[#a3123a] hover:bg-pink [&_svg]:fill-current")}
+          onClick={() => {
+            const next = !liked;
+            setLiked(next);
+            start(async () => {
+              const r = await toggleLikeAction(articleId, href.replace("/articles/", ""));
+              if (!r.ok) setLiked(!next);
+            });
+          }}
+        />
+      ) : null}
       <SharePopover href={href} title={title} />
       <IconLink href={href} icon="arrowUpRight" label={`Open “${title}”`} tone="ink" />
     </div>
