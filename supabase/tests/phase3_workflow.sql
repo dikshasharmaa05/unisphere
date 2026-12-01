@@ -431,3 +431,30 @@ select case when count(*) = 0 then 'PASS opting out hides the author page' else 
 select case when bool_and(author_handle is null) then 'PASS opted-out author not linked' else 'FAIL' end from public.published_authors(:'pubv');
 reset role;
 select case when public.slugify_name('Łukasz Wójcik ÿ') = 'lukasz-wojcik-y' and public.slugify_name('') = 'author' then 'PASS slugify maps every accent' else 'FAIL ' || public.slugify_name('Łukasz Wójcik ÿ') end;
+
+\echo '── 20. Phase 12: automation'
+reset role;
+insert into public.newsletter_subscribers (email, status) values ('visitor@example.org', 'active');
+insert into public.newsletter_subscribers (email, user_id, status) values ('xia@uni.edu', :X, 'active');
+\echo 'expect error: emails are stored lower-case'
+insert into public.newsletter_subscribers (email) values ('Mixed@Example.org');
+:as_reader
+select case when count(*) = 1 and min(email) = 'xia@uni.edu' then 'PASS members see only their own subscription' else 'FAIL subs ' || count(*) end from public.newsletter_subscribers;
+\echo 'expect error: members cannot write subscriptions directly (server only)'
+update public.newsletter_subscribers set frequency = 'monthly' where user_id = :X;
+update public.profiles set notify_reminders = false, notify_announcements = false where id = :X;
+select case when not notify_reminders and not notify_announcements then 'PASS members opt out of reminders/announcements' else 'FAIL' end from public.profiles where id = :X;
+\echo 'expect error: readers cannot create campaigns'
+insert into public.campaigns (name) values ('Spam');
+:as_anon
+\echo 'expect error: visitors cannot read subscribers'
+select count(*) from public.newsletter_subscribers;
+select case when value ? 'reviewer_days_before' then 'PASS automation settings seeded' else 'FAIL' end from public.site_settings where key = 'automation';
+:as_editor
+select case when count(*) = 2 then 'PASS editors see all subscribers' else 'FAIL' end from public.newsletter_subscribers;
+insert into public.campaigns (name, subject, body, audience) values ('Call for papers', 'Call for papers: Volume 2', 'Submit by [date].', 'subscribers');
+select case when count(*) = 1 and min(status) = 'draft' then 'PASS editor drafts a campaign' else 'FAIL' end from public.campaigns;
+\echo 'expect error: campaign links must be https or site-relative'
+insert into public.campaigns (name, cta_url) values ('Bad link', 'javascript:alert(1)');
+reset role;
+select case when kind = 'transactional' then 'PASS outbox rows default to transactional' else 'FAIL' end from public.email_outbox limit 1;

@@ -9,7 +9,7 @@ import { signInPath } from "./redirect";
 
 export type Viewer = {
   user: SessionUser;
-  profile: Pick<ProfileRow, "full_name" | "affiliation" | "affiliation_ror" | "orcid" | "email" | "notify_comments" | "notify_editorial" | "handle" | "bio" | "public_profile"> | null;
+  profile: Pick<ProfileRow, "full_name" | "affiliation" | "affiliation_ror" | "orcid" | "email" | "notify_comments" | "notify_editorial" | "handle" | "bio" | "public_profile" | "notify_reminders" | "notify_announcements"> | null;
   roles: AppRole[];
 };
 
@@ -42,7 +42,7 @@ export const getViewer = cache(async (): Promise<Viewer | null> => {
   if (!user) return null;
   const supabase = await createClient();
   const [{ data: profile }, { data: roleRows }] = await Promise.all([
-    supabase.from("profiles").select("full_name, affiliation, affiliation_ror, orcid, email, notify_comments, notify_editorial, handle, bio, public_profile").eq("id", user.id).maybeSingle(),
+    supabase.from("profiles").select("full_name, affiliation, affiliation_ror, orcid, email, notify_comments, notify_editorial, handle, bio, public_profile, notify_reminders, notify_announcements").eq("id", user.id).maybeSingle(),
     supabase.from("user_roles").select("role").eq("user_id", user.id),
   ]);
   const roles = (roleRows ?? []).map((r) => r.role);

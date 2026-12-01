@@ -3,6 +3,7 @@ import { journal } from "@/config/journal";
 import { LogoMark } from "@/components/ui/Icon";
 import { SplitReveal } from "@/components/motion/SplitReveal";
 import { getJournalFacts } from "@/lib/journal/facts";
+import { NewsletterForm } from "@/components/newsletter/NewsletterForm";
 
 const columnsFor = (current: { volume: number; issue: number } | null) => [
   {
@@ -47,6 +48,9 @@ export async function SiteFooter() {
           <p className="mt-4 max-w-[300px] text-sm leading-relaxed text-muted">
             {journal.fullTitle}. ISSN {journal.issn}.
           </p>
+          <div className="mt-6">
+            <NewsletterForm />
+          </div>
         </div>
         <nav aria-label="Footer" className="flex flex-wrap gap-x-14 gap-y-8 text-sm">
           {columns.map((col) => (

@@ -40,8 +40,10 @@ published versions stay readable as history.
 | `likes` | one per user per article | own only (totals in `articles.like_count`) | own |
 | `change_requests` | correction / withdrawal requests | requester, editors | article authors request (one open per paper, not on withdrawn papers, corrections must describe the change, 5/day); requester may cancel while pending; editors decide via functions |
 | `audit_log` | who did what, when | editors | functions only |
+| `newsletter_subscribers` | newsletter list (pending → active → unsubscribed; frequency; optional member link) | own row, editors | server only (service role) |
+| `campaigns` | editor-written announcements (draft / scheduled / sent) | editors | editors |
 | `crossref_batches` | deposit files generated (batch id, papers, who/when) | editors | editors |
-| `email_outbox` | every notification: recipient, template, rendered subject/body, status (`logged` / `queued` / `sent` / `failed` / `skipped`), dedupe key | editors | server only (service role) |
+| `email_outbox` | every notification (`kind` transactional / bulk, `headers` for List-Unsubscribe): recipient, template, rendered subject/body, status (`logged` / `queued` / `sent` / `failed` / `skipped`), dedupe key | editors | server only (service role) |
 | `profiles`, `user_roles`, `site_settings` | Phase 2 (+ `notify_comments`, `notify_editorial` opt-outs; `handle`, `bio`, `public_profile`; admin-set `board_title`, `board_rank`) | see Phase 2 | see Phase 2 |
 
 **Author emails are never public.** Use `published_authors(version_id)` for public author lists.

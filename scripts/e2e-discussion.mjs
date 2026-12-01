@@ -49,7 +49,7 @@ async function signIn(ctx, u, next) {
   const p = await ctx.newPage();
   p.on("pageerror", (e) => check(`no page errors (${u.name})`, false, e.message));
   await p.goto(`${BASE}/sign-in?next=${encodeURIComponent(next)}`);
-  await p.getByLabel("Email").fill(u.email);
+  await p.getByLabel("Email", { exact: true }).fill(u.email);
   await p.getByLabel("Password").fill(u.password);
   await p.getByRole("button", { name: "Sign in", exact: true }).last().click();
   await p.waitForURL((x) => x.pathname === next.split("#")[0], { timeout: 20000 });

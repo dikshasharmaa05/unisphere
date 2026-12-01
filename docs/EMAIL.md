@@ -54,3 +54,31 @@ so a mail failure never breaks the action.
    (replies to notifications go there; omitted while it's still a placeholder).
 
 `EMAIL_DISABLED=true` turns delivery off (everything is still recorded).
+
+## Automation (Phase 12)
+
+Configured in the editorial desk → **Automation** (admins edit, editors view and run).
+
+| Automation | When | To | Opt-out |
+|---|---|---|---|
+| Reviewer reminder | N days before the due date, then every N days while overdue | Reviewer | — (part of the review) |
+| Revision reminder | 7 / 21 days after "revise" (configurable) | Submitting author | Account → Reminders, or the link in the email |
+| Draft reminder | 7 / 21 days after the last edit | Draft owner | same |
+| Editor digest | weekly, chosen weekday | Editors & admins | Account → Editorial desk |
+| New-paper alert | when a paper is published | "Each new paper" subscribers | unsubscribe link |
+| Weekly / monthly digest | chosen weekday / day of month | digest subscribers | unsubscribe link |
+| Campaign | send now or scheduled | subscribers / authors / reviewers / members | unsubscribe link (members: Account → Journal announcements) |
+| Welcome | first verification / first Google sign-in | new member | — |
+
+**Schedule:** `vercel.json` runs `/api/cron/automation` daily at 06:30 UTC. Set `CRON_SECRET`
+(any long random string) in Vercel → Environment Variables; Vercel sends it automatically.
+Vercel's Hobby plan allows one run per day — scheduled campaigns go out with the next run after
+their time (use **Send now** for immediate). On Pro, change the schedule to hourly (`0 * * * *`).
+**Run now** in the desk runs everything immediately.
+
+**Newsletter:** visitors subscribe from the footer and must click the confirmation link (double
+opt-in); members choose a frequency in Account (no confirmation — their email is verified).
+Imports send each contact a confirmation first. Every bulk email has a visible unsubscribe link
+and `List-Unsubscribe` / `List-Unsubscribe-Post` headers (Gmail/Outlook "Unsubscribe" button).
+Links are signed (`EMAIL_LINK_SECRET`, falls back to the service key). The unsubscribe page acts
+only when the button is pressed, so link scanners can't unsubscribe people.

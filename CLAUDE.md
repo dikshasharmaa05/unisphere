@@ -26,10 +26,11 @@ node --env-file=.env.local scripts/e2e-discussion.mjs  # live discussion + moder
 node --env-file=.env.local scripts/e2e-changes.mjs     # live change-request test (correction draft → publish v2, decline, discard, withdrawal, history)
 node --env-file=.env.local scripts/e2e-email.mjs       # live notification test (every event → email_outbox, opt-outs, dedupe, Email log)
 node --env-file=.env.local scripts/e2e-seo.mjs         # live SEO + Crossref test (robots, sitemap, meta, share images, deposit XML)
+node --env-file=.env.local scripts/e2e-automation.mjs  # live automation test (opt-in, reminders, digests, campaigns, unsubscribe, cron) — server needs CRON_SECRET=e2e-cron-secret
 npm run db:test:local                             # migrations + RLS tests on a throwaway local Postgres (see supabase/tests/run-local.sh)
 ```
 In the Claude Code cloud sandbox, Node's fetch needs `NODE_USE_ENV_PROXY=1` (for `next start` and scripts) to reach Supabase.
-Start the app for e2e runs with `EMAIL_DISABLED=true` so test notifications are only recorded, never delivered (suites delete the `email_outbox` rows they create).
+Start the app for e2e runs with `EMAIL_DISABLED=true CRON_SECRET=e2e-cron-secret` so test notifications are only recorded, never delivered (suites delete the `email_outbox` rows they create).
 
 ## Conventions
 - Journal identity (name, ISSN, DOI prefix, licence…) only in `src/config/journal.ts`. Feature flags in `src/config/site.ts`.
@@ -54,6 +55,7 @@ Start the app for e2e runs with `EMAIL_DISABLED=true` so test notifications are 
 - Email: templates `lib/email/templates.ts` (pure, escape everything), delivery `lib/email/send.ts` (`sendEmail` → `email_outbox` → Resend; never throws), events `lib/email/notify.ts` (service role for recipient lookup). Trigger from actions with `after(() => notifyX(id))`; give each email a `dedupeKey`; optional mail sets `preference`. Never put author identities in reviewer emails or reviewer identities in author emails. Setup: `docs/EMAIL.md`.
 - SEO: `src/app/robots.ts`, `src/app/sitemap.ts` (dynamic; add new public pages there when they get real content), share images `opengraph-image.tsx` (+ `twitter-image.tsx`) using `lib/og/card.tsx` (Manrope WOFF from `@fontsource/manrope`, traced in `next.config.ts`). Private pages set `robots: { index: false }`. Crossref: `lib/crossref/deposit.ts` (pure XML builder, schema 5.3.1), desk page `/admin/crossref`, export route `/admin/crossref/export` (POST).
 - SEO rules for new public pages: one `<h1>`, `title` + `description` (≤160, use `metaDescription()`), `alternates.canonical`, breadcrumbs (`ContentPage` or `breadcrumbLd()`), add to `sitemap.ts`; never noindex a public page unless it's genuinely empty. Author pages: `lib/authors/queries.ts` (public RPCs, no emails). Homepage/public data caches use tag `"home"` — editorial actions call `updateTag("home")`. `getUser()` verifies the session JWT locally via `getClaims()`.
+- Automation: settings `lib/automation/settings.ts` (pure, tested), runner `lib/automation/run.ts` (`runAutomation`, `sendCampaign`, `newPaperAlerts`, `sendWelcome`), subscriber writes `lib/automation/subscriptions.ts` (service role), actions `lib/automation/actions.ts`. Bulk mail: `queueBulk()` + `deliverQueued()` (Resend batch), always with `bulk` unsubscribe links from `unsubLinks()` (signed via `lib/email/tokens.ts`). Campaign audiences respect consent (`newsletter_subscribers.status = active`, `profiles.notify_announcements`). Tests' sign-in helpers use `getByLabel("Email", { exact: true })` (the footer has a newsletter email field).
 - Pop-ups: use `Modal` (native `<dialog>`), `ConfirmDialog`, `Popover`. Auth uses `useAuthModal()` / `<AuthTrigger>`.
 - `cn()` from `lib/cn.ts` for class joining. When a component's base classes set `display`, wrap it to hide/show responsively instead of passing `hidden` (class-order conflicts).
 - Accessibility: real buttons/links/labels, `aria-label` on icon-only controls (IconButton requires `label`), 44px touch targets, 4.5:1 contrast, works at 360px with no horizontal scroll.

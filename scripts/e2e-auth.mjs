@@ -47,7 +47,7 @@ try {
   await page.goto(`${BASE}/sign-in?mode=register`);
   await page.getByLabel("Full name").fill("E2E Tester");
   await page.getByLabel(/ORCID iD/).fill("0000-0002-1825-0098");
-  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Email", { exact: true }).fill(email);
   await page.getByLabel("Password").fill(password);
   await page.getByRole("button", { name: "Create account" }).click();
   const orcidErr = page.getByText("That ORCID iD isn’t valid");
@@ -67,7 +67,7 @@ try {
 
   // unverified sign-in is refused with a clear message
   await page.goto(`${BASE}/sign-in`);
-  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Email", { exact: true }).fill(email);
   await page.getByLabel("Password").fill(password);
   await page.getByRole("button", { name: "Sign in", exact: true }).last().click();
   const unverified = page.getByText("Please verify your email first");
@@ -128,11 +128,11 @@ try {
 
   await page.getByRole("button", { name: "Sign in" }).first().click();
   const dlg = page.getByRole("dialog");
-  await dlg.getByLabel("Email").fill(email);
+  await dlg.getByLabel("Email", { exact: true }).fill(email);
   await dlg.getByLabel("Password").fill("wrong-password");
   await dlg.getByRole("button", { name: "Sign in", exact: true }).last().click();
   await dlg.getByText("That email and password don’t match").waitFor({ timeout: 10000 });
-  check("wrong password → clear error, email kept", (await dlg.getByLabel("Email").inputValue()) === email);
+  check("wrong password → clear error, email kept", (await dlg.getByLabel("Email", { exact: true }).inputValue()) === email);
   await dlg.getByLabel("Password").fill(password);
   await dlg.getByRole("button", { name: "Sign in", exact: true }).last().click();
   await page.getByRole("button", { name: /Account menu for E2E Tester/ }).waitFor({ timeout: 15000 });
@@ -177,7 +177,7 @@ try {
   await phone.goto(`${BASE}/`);
   await phone.getByRole("button", { name: "Open menu" }).click();
   await phone.getByRole("dialog").getByRole("button", { name: "Sign in" }).click();
-  await phone.getByRole("dialog").getByLabel("Email").waitFor();
+  await phone.getByRole("dialog").getByLabel("Email", { exact: true }).waitFor();
   check("360px: sign-in pop-up opens from mobile menu, no horizontal scroll", (await phone.evaluate(() => document.documentElement.scrollWidth)) <= 360);
   await phone.close();
 } catch (e) {

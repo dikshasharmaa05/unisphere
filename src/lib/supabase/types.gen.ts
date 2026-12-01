@@ -166,6 +166,68 @@ export type Database = {
         }
         Relationships: []
       }
+      campaigns: {
+        Row: {
+          audience: string
+          body: string
+          created_at: string
+          created_by: string | null
+          cta_label: string | null
+          cta_url: string | null
+          id: string
+          name: string
+          preheader: string | null
+          recipients: number
+          scheduled_at: string | null
+          sent_at: string | null
+          status: string
+          subject: string
+          updated_at: string
+        }
+        Insert: {
+          audience?: string
+          body?: string
+          created_at?: string
+          created_by?: string | null
+          cta_label?: string | null
+          cta_url?: string | null
+          id?: string
+          name: string
+          preheader?: string | null
+          recipients?: number
+          scheduled_at?: string | null
+          sent_at?: string | null
+          status?: string
+          subject?: string
+          updated_at?: string
+        }
+        Update: {
+          audience?: string
+          body?: string
+          created_at?: string
+          created_by?: string | null
+          cta_label?: string | null
+          cta_url?: string | null
+          id?: string
+          name?: string
+          preheader?: string | null
+          recipients?: number
+          scheduled_at?: string | null
+          sent_at?: string | null
+          status?: string
+          subject?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "campaigns_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       change_requests: {
         Row: {
           article_id: string
@@ -469,7 +531,9 @@ export type Database = {
           created_at: string
           dedupe_key: string | null
           error: string | null
+          headers: Json | null
           id: string
+          kind: string
           provider_id: string | null
           sent_at: string | null
           status: string
@@ -485,7 +549,9 @@ export type Database = {
           created_at?: string
           dedupe_key?: string | null
           error?: string | null
+          headers?: Json | null
           id?: string
+          kind?: string
           provider_id?: string | null
           sent_at?: string | null
           status?: string
@@ -501,7 +567,9 @@ export type Database = {
           created_at?: string
           dedupe_key?: string | null
           error?: string | null
+          headers?: Json | null
           id?: string
+          kind?: string
           provider_id?: string | null
           sent_at?: string | null
           status?: string
@@ -615,6 +683,53 @@ export type Database = {
           },
         ]
       }
+      newsletter_subscribers: {
+        Row: {
+          confirmed_at: string | null
+          created_at: string
+          email: string
+          frequency: string
+          id: string
+          last_digest_at: string | null
+          source: string | null
+          status: string
+          unsubscribed_at: string | null
+          user_id: string | null
+        }
+        Insert: {
+          confirmed_at?: string | null
+          created_at?: string
+          email: string
+          frequency?: string
+          id?: string
+          last_digest_at?: string | null
+          source?: string | null
+          status?: string
+          unsubscribed_at?: string | null
+          user_id?: string | null
+        }
+        Update: {
+          confirmed_at?: string | null
+          created_at?: string
+          email?: string
+          frequency?: string
+          id?: string
+          last_digest_at?: string | null
+          source?: string | null
+          status?: string
+          unsubscribed_at?: string | null
+          user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "newsletter_subscribers_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       profiles: {
         Row: {
           affiliation: string | null
@@ -627,8 +742,10 @@ export type Database = {
           full_name: string
           handle: string | null
           id: string
+          notify_announcements: boolean
           notify_comments: boolean
           notify_editorial: boolean
+          notify_reminders: boolean
           orcid: string | null
           public_profile: boolean
           updated_at: string
@@ -644,8 +761,10 @@ export type Database = {
           full_name?: string
           handle?: string | null
           id: string
+          notify_announcements?: boolean
           notify_comments?: boolean
           notify_editorial?: boolean
+          notify_reminders?: boolean
           orcid?: string | null
           public_profile?: boolean
           updated_at?: string
@@ -661,8 +780,10 @@ export type Database = {
           full_name?: string
           handle?: string | null
           id?: string
+          notify_announcements?: boolean
           notify_comments?: boolean
           notify_editorial?: boolean
+          notify_reminders?: boolean
           orcid?: string | null
           public_profile?: boolean
           updated_at?: string

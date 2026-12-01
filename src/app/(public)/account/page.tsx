@@ -5,6 +5,8 @@ import { Pill } from "@/components/ui/Pill";
 import { signOutAction } from "@/lib/auth/actions";
 import { requireUser } from "@/lib/auth/session";
 import { NotificationsForm } from "./NotificationsForm";
+import { EmailSettingsForm } from "./EmailSettingsForm";
+import { createClient } from "@/lib/supabase/server";
 import { PublicProfileForm } from "./PublicProfileForm";
 import { ProfileForm } from "./ProfileForm";
 
@@ -14,6 +16,9 @@ export default async function AccountPage() {
   const viewer = await requireUser("/account");
   const p = viewer.profile;
   const isGoogle = viewer.user.app_metadata?.provider === "google";
+  const supabase = await createClient();
+  const { data: sub } = await supabase.from("newsletter_subscribers").select("status, frequency").eq("user_id", viewer.user.id).maybeSingle();
+  const newsletter = sub?.status === "active" ? (sub.frequency as "immediate" | "weekly" | "monthly") : null;
 
   return (
     <section className="container-page pt-6">
@@ -58,6 +63,9 @@ export default async function AccountPage() {
             <h2 className="text-[13px] font-bold">Email notifications</h2>
             <div className="mt-2">
               <NotificationsForm comments={p?.notify_comments ?? true} editorial={p?.notify_editorial ?? true} isEditor={viewer.roles.some((r) => r === "editor" || r === "admin")} />
+            </div>
+            <div className="mt-3 border-t border-line pt-3">
+              <EmailSettingsForm newsletter={newsletter} reminders={p?.notify_reminders ?? true} announcements={p?.notify_announcements ?? true} />
             </div>
           </div>
           <div className="rounded-[28px] bg-surface p-6">
