@@ -1,4 +1,5 @@
-import { NextResponse, type NextRequest } from "next/server";
+import { after, NextResponse, type NextRequest } from "next/server";
+import { sendWelcome } from "@/lib/automation/run";
 import type { EmailOtpType } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
 import { safeNext } from "@/lib/auth/redirect";
@@ -31,6 +32,12 @@ export async function GET(request: NextRequest) {
     if (error) return fail(error.code ?? "link_invalid");
   } else {
     return fail("link_invalid");
+  }
+
+  // Welcome email for brand-new accounts (verification link or first Google sign-in; sent once).
+  if (type !== "recovery") {
+    const { data } = await supabase.auth.getUser();
+    if (data.user) after(() => sendWelcome(data.user.id));
   }
 
   const dest = type === "recovery" ? "/account/password" : next;

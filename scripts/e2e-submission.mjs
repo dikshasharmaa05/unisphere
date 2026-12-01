@@ -48,7 +48,7 @@ try {
 
   // Sign in
   await page.goto(`${BASE}/sign-in?next=/submit`);
-  await page.getByLabel("Email").fill(author.email);
+  await page.getByLabel("Email", { exact: true }).fill(author.email);
   await page.getByLabel("Password").fill(author.password);
   await page.getByRole("button", { name: "Sign in", exact: true }).last().click();
   await page.waitForURL(/\/submit$/, { timeout: 20000 });
@@ -193,7 +193,7 @@ try {
   // Phone layout
   const phone = await browser.newPage({ viewport: { width: 360, height: 780 } });
   await phone.goto(`${BASE}/sign-in`);
-  await phone.getByLabel("Email").fill(author.email);
+  await phone.getByLabel("Email", { exact: true }).fill(author.email);
   await phone.getByLabel("Password").fill(author.password);
   await phone.getByRole("button", { name: "Sign in", exact: true }).last().click();
   await phone.waitForURL(/\/account$/, { timeout: 20000 });

@@ -2,6 +2,8 @@
 
 import { after } from "next/server";
 import { notifyDecision, notifyPublished, notifyReviewerAssigned } from "@/lib/email/notify";
+import { newPaperAlerts } from "@/lib/automation/run";
+import { deliverQueued } from "@/lib/email/send";
 import { revalidatePath, updateTag } from "next/cache";
 import { z } from "zod";
 import { getViewer, hasAnyRole, ROLE_GROUPS } from "@/lib/auth/session";
@@ -116,6 +118,7 @@ export async function publishAction(input: unknown): Promise<Result & { slug?: s
   });
   if (error || !articleId) return { ok: false, error: msg(error) };
   after(() => notifyPublished(articleId as string));
+  after(() => newPaperAlerts(new Date(), articleId as string).then(() => deliverQueued(2000)));
   if (p.data.featured) await supabase.from("articles").update({ featured: true }).eq("id", articleId);
   const { data: a } = await supabase.from("articles").select("slug").eq("id", articleId).single();
   refresh(p.data.submissionId);

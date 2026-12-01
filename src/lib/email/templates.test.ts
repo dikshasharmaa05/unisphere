@@ -45,3 +45,30 @@ describe("email templates", () => {
     expect(T.changeRequestDecided({ ...base, outcome: "declined" }).text).toContain("decided not to make this correction");
   });
 });
+
+describe("automation templates", () => {
+  const unsub = { url: `${site}/unsubscribe?t=abc`, label: "Unsubscribe from the newsletter" };
+  it("bulk emails carry a visible unsubscribe link (html + text)", () => {
+    const e = T.campaignEmail({ subject: "Call for papers", body: "Para one.\n\nPara <b>two</b>.", cta: { label: "Submit", url: `${site}/submit` }, siteUrl: site, unsubscribe: unsub });
+    expect(e.html).toContain(`href="${site}/unsubscribe?t=abc"`);
+    expect(e.text).toContain(`Unsubscribe from the newsletter: ${site}/unsubscribe?t=abc`);
+    expect(e.html).toContain("Para &lt;b&gt;two&lt;/b&gt;.");
+    expect((e.html.match(/<p /g) ?? []).length).toBeGreaterThanOrEqual(2);
+  });
+  it("digest counts and lists papers", () => {
+    const paper = { title: "T1", url: `${site}/articles/t1`, authors: "A. B", discipline: "Engineering", abstract: "x" };
+    const e = T.digest({ period: "weekly", papers: [paper, { ...paper, title: "T2" }], siteUrl: site, unsubscribe: unsub });
+    expect(e.subject).toBe("This week in Unisphere: 2 new papers");
+    expect(e.text).toContain("T2");
+  });
+  it("reviewer reminder wording before vs overdue", () => {
+    const base = { name: "Rex", title: "T", due: "2027-01-10T00:00:00Z", url: site, siteUrl: site };
+    expect(T.reviewerReminder({ ...base, overdue: false }).subject).toBe("Review due 10 January 2027: T");
+    expect(T.reviewerReminder({ ...base, overdue: true }).subject).toBe("Overdue review: T");
+  });
+  it("confirmation email has no unsubscribe (not subscribed yet)", () => {
+    const e = T.newsletterConfirm({ confirmUrl: `${site}/newsletter/confirm?t=x`, siteUrl: site });
+    expect(e.text).toContain("Confirm subscription: https://journal.example/newsletter/confirm?t=x");
+    expect(e.text).not.toContain("Unsubscribe");
+  });
+});
